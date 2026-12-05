@@ -1,0 +1,181 @@
+"""Stateless typed DAG runtime for the Studio component canvas.
+
+Edges carry actual in-memory artifacts, not UI decorations. RF handlers delegate
+to native WaveFlow actions; numerical research references retain their separate
+frozen validation actions. No arbitrary code, filesystem paths or URLs execute.
+"""
+from collections import defaultdict
+import hashlib
+import heapq
+import json
+
+from app.validators import ValidationError
+
+# This is the backend execution contract; labels and colours are UI-only.
+PORTS = {
+    "ap": ({}, {"rf-out": "rf"}),
+    "ris": ({"rf-in": "rf", "control-in": "control"}, {"rf-out": "rf"}),
+    "ue": ({"rf-in": "rf"}, {"sensor-out": "sensor"}),
+    "wall": ({}, {}),
+    "human": ({}, {}),
+    "rf-source": ({}, {"rf-out": "rf"}),
+    "amp": ({"rf-in": "rf"}, {"rf-out": "rf"}),
+    "filter": ({"rf-in": "rf"}, {"rf-out": "rf"}),
+    "attenuator": ({"rf-in": "rf"}, {"rf-out": "rf"}),
+    "rf-receiver": ({"rf-in": "rf"}, {"sensor-out": "sensor"}),
+    "lidar": ({}, {"sensor-out": "sensor"}),
+    "camera": ({}, {"sensor-out": "sensor"}),
+    "radar": ({}, {"sensor-out": "sensor"}),
+    "data-input": ({}, {"sensor-out": "sensor"}),
+    "dataset-generator": ({}, {"sensor-out": "sensor"}),
+    "features": ({"sensor-in": "sensor"}, {"ml-out": "ml"}),
+    "ml": ({"ml-in": "ml"}, {"control-out": "control"}),
+    "ml-predictor": ({"ml-in": "ml"}, {"control-out": "control"}),
+    "prediction-output": ({"control-in": "control"}, {}),
+    "controller": ({"control-in": "control"}, {"control-out": "control"}),
+    "beam-sweep": ({}, {"control-out": "control"}),
+    "codebook": ({}, {"control-out": "control"}),
+    "phase-controller": ({"control-in": "control"}, {"control-out": "control"}),
+    "rf-metrics": ({"sensor-in": "sensor"}, {"sensor-out": "sensor"}),
+    "waveform-analysis": ({}, {"sensor-out": "sensor"}),
+    "path-selection": ({}, {"sensor-out": "sensor"}),
+}
+
+# Multi-input semantics are explicitly implemented by these three handlers.
+FAN_IN = {("ue", "rf-in"), ("features", "sensor-in"), ("rf-metrics", "sensor-in")}
+OPTIONAL_INPUTS = {("ris", "control-in"), ("phase-controller", "control-in")}
+MAX_NODES = 48
+MAX_HEAVY = 8
+MAX_OUTPUT_BYTES = 24_000_000
+HEAVY = {"dataset-generator", "ml-predictor", "ml", "beam-sweep", "waveform-analysis", "path-selection"}
+CONTEXT = {"human", "wall"}
+
+
+def _plan(nodes, edges):
+    """Validate the full DAG before any work, and order it by stable node ID."""
+    if not nodes or len(nodes) > MAX_NODES:
+        raise ValidationError(f"Component graph requires 1–{MAX_NODES} nodes")
+    if sum(n["type"] in HEAVY for n in nodes) > MAX_HEAVY:
+        raise ValidationError(f"Component graph supports at most {MAX_HEAVY} heavy blocks per run")
+    by_id = {n["id"]: n for n in nodes}
+    if all(n["type"] in CONTEXT for n in nodes):
+        raise ValidationError("Component graph needs at least one executable source or block")
+    incoming = defaultdict(list)
+    outgoing = defaultdict(list)
+    degree = dict.fromkeys(by_id, 0)
+    edge_keys, edge_ids = set(), set()
+    for index, e in enumerate(edges):
+        src, dst = e["source"], e["target"]
+        out, inp = e.get("sourceHandle"), e.get("targetHandle")
+        if not isinstance(out, str) or not isinstance(inp, str):
+            raise ValidationError("Graph edges require explicit source and target handles")
+        src_ports, dst_ports = PORTS[by_id[src]["type"]][1], PORTS[by_id[dst]["type"]][0]
+        if src == dst or out not in src_ports or inp not in dst_ports or src_ports[out] != dst_ports[inp]:
+            raise ValidationError(f"Incompatible graph connection: {src}.{out} → {dst}.{inp}")
+        key = (src, out, dst, inp)
+        edge_id = e.get("id", f"edge-{index}")
+        if not isinstance(edge_id, str) or not edge_id or edge_id in edge_ids or key in edge_keys:
+            raise ValidationError("Graph connections and edge IDs must be unique")
+        edge_ids.add(edge_id)
+        edge_keys.add(key)
+        port = (dst, inp)
+        if incoming[port] and (by_id[dst]["type"], inp) not in FAN_IN:
+            raise ValidationError(f"{dst}.{inp} accepts only one input")
+        entry = {"id": edge_id, "source": src, "sourceHandle": out,
+                 "target": dst, "targetHandle": inp, "domain": src_ports[out]}
+        incoming[port].append(entry)
+        outgoing[src].append(entry)
+        degree[dst] += 1
+    for node in nodes:
+        kind = node["type"]
+        for port in PORTS[kind][0]:
+            if not incoming[(node["id"], port)] and (kind, port) not in OPTIONAL_INPUTS:
+                raise ValidationError(f"Required input {node['id']}.{port} is not connected")
+    ready = [i for i, d in degree.items() if d == 0]
+    heapq.heapify(ready)
+    order = []
+    while ready:
+        ident = heapq.heappop(ready)
+        order.append(ident)
+        for e in outgoing[ident]:
+            degree[e["target"]] -= 1
+            if degree[e["target"]] == 0:
+                heapq.heappush(ready, e["target"])
+    if len(order) != len(nodes):
+        raise ValidationError("Component graph contains a cycle; feedback loops need a temporal runtime")
+    return by_id, incoming, outgoing, order
+
+
+def run_graph(data, nodes, edges, settings, selection, run_project, json_safe):
+    """Execute each block once in topological order; return trace + artifacts."""
+    from app.studio_graph_rf import HANDLERS as rf
+    from app.studio_graph_sensors import HANDLERS as sensors
+    from app.studio_graph_ml import HANDLERS as ml
+
+    handlers = {**rf, **sensors, **ml}
+    if set(handlers) != set(PORTS):
+        raise RuntimeError("Component handler registry does not match the graph port contract")
+    by_id, incoming, outgoing, order = _plan(nodes, edges)
+    ctx = {"data": data, "nodes": nodes, "edges": edges, "settings": settings,
+           "selection": selection, "run_project": run_project}
+    # Fingerprint the executable configuration, not schematic screen coordinates.
+    source = {k: data[k] for k in ("dataset", "predictor_model", "predictor_models", "datasets")
+              if k in data}
+    canonical = {"nodes": sorted(nodes, key=lambda n: n["id"]),
+                 "edges": sorted((e["source"], e["sourceHandle"], e["target"], e["targetHandle"])
+                                 for entries in outgoing.values() for e in entries),
+                 "settings": settings, "selection": selection, **source}
+    try:
+        fingerprint = hashlib.sha256(json.dumps(canonical, sort_keys=True, allow_nan=False,
+                                                  separators=(",", ":")).encode()).hexdigest()
+    except (TypeError, ValueError) as exc:
+        raise ValidationError("Graph settings, parameters and artifacts must be finite JSON") from exc
+
+    results = {}
+    trace, used_edges, warnings = [], [], []
+    output_bytes = 0
+    for ident in order:
+        node = by_id[ident]
+        inputs = {}
+        for port in PORTS[node["type"]][0]:
+            # Sort fan-in independently of the drawing/edge array order.
+            wires = sorted(incoming[(ident, port)], key=lambda e: (e["source"], e["sourceHandle"]))
+            inputs[port] = [results[e["source"]][e["sourceHandle"]] for e in wires]
+            used_edges.extend({**e, "artifact_kind": artifact["kind"]}
+                              for e, artifact in zip(wires, inputs[port]))
+        try:
+            outputs, summary = handlers[node["type"]](node, inputs, ctx)
+        except (ValidationError, ValueError, TypeError, KeyError, RuntimeError) as exc:
+            raise ValidationError(f"Component {node['name']} ({node['type']}): {exc}") from exc
+        allowed = PORTS[node["type"]][1]
+        if not isinstance(outputs, dict) or set(outputs) != set(allowed):
+            raise RuntimeError(f"Invalid output port contract from {ident}")
+        for artifact in outputs.values():
+            if (not isinstance(artifact, dict) or not isinstance(artifact.get("kind"), str)
+                    or "value" not in artifact):
+                raise RuntimeError(f"Invalid artifact from {ident}")
+        if not isinstance(summary, dict):
+            raise RuntimeError(f"Invalid execution summary from {ident}")
+        record = {"id": ident, "name": node["name"], "type": node["type"],
+                  "outputs": outputs, "summary": summary}
+        record = json_safe(record)
+        output_bytes += len(json.dumps(record, allow_nan=False, separators=(",", ":")).encode())
+        if output_bytes > MAX_OUTPUT_BYTES:
+            raise ValidationError("Graph evidence exceeds 24 MB; split the study or reduce data sizes")
+        # Keep native artifact semantics for downstream consumers; JSON serialise evidence separately.
+        results[ident] = outputs
+        trace.append(record)
+        notes = summary.get("warnings", [])
+        if isinstance(notes, list):
+            warnings.extend(f"{ident}: {w}" for w in notes if isinstance(w, str))
+    warnings.insert(0, "Graph execution is a finite acyclic simulation, not a continuous feedback or hardware runtime. "
+                       "Frozen paper-specific results are validated separately.")
+    return {
+        "action": "graph-run",
+        "result": {"executed_nodes": len(nodes), "edges": len(used_edges),
+                   "context_nodes": sum(n["type"] in CONTEXT for n in nodes),
+                   "graph_sha256": fingerprint, "evidence_bytes": output_bytes},
+        "graph": {"schema": "waveflow-component-graph-v1", "order": order,
+                  "nodes": trace, "edges": used_edges},
+        "warnings": list(dict.fromkeys(warnings)),
+    }
