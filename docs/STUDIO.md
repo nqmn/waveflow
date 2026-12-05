@@ -2,6 +2,8 @@
 
 An experimental browser workspace for designing, simulating and inspecting RIS-assisted wireless systems. Studio uses WaveFlow's existing Python runtime and is available on the feature branch, not the published 2.0 release.
 
+For sample-level transmitter/receiver workflows, see [Universal complex baseband](STUDIO_BASEBAND.md), including the two I/Q presets, evidence plots and exports.
+
 ## Required sign-in and administrator access
 
 WaveFlow Studio uses one application login for Studio, Classic and their APIs.

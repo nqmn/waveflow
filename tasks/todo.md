@@ -3229,3 +3229,27 @@ Change budget: 18–24 code/test/docs files plus narrowly scoped browser evidenc
 - Browser reference 22/22, graph 8/8, Wizard 12/12, maturity 7/7; access, mounted-prefix, visual and general Studio browser regressions passed; clean wheel includes exactly current built assets and both new backend modules. Six screenshots and parity evidence in docs/studio/maturity.
 - Known limits: finite discrete simulation, no correlated channel evolution, general state/event or hardware streaming; experiments synchronous bounded runs, descriptive statistics and final-tick extraction, no inferential significance or persisted server registry. Original reference discrepancies/data requirements unchanged.
 - No production deployment or main merge. Hosted Actions status is tracked separately on the feature branch.
+
+## Task: Studio maturity phase 2 — universal complex baseband engine
+Mode: Standard
+Risk: High (shared graph registry and CI)
+Confidence: Guarded
+Operational risk: Broad / Partial (additive typed ports and execution blocks)
+Affected: Studio graph registry, baseband signal/propagation modules, temporal motion, frontend, tests, documentation, screenshots and CI.
+Rollback plan: revert scoped backend, UI and documentation/CI commits on the feature branch. Preserve existing scalar RF semantics and frozen reference files.
+[A: bounded complex-envelope frames with ideal free-space paths; no continuous-time, full-wave, measured or hardware validation claim.]
+
+### Scope and steps
+- [x] Inspect the existing graph engine, waveform, physics, CSI and frozen template contracts.
+- [x] Implement bounded typed I/Q source, channel, RIS, coherent sum, gain/filter/noise and pilot receiver.
+- [x] Integrate catalog, execution, waveform/CSI evidence and study controls.
+- [x] Independently compare all 22 original reference results; run regression, browser and build checks.
+- [x] Update README, documentation, screenshots and CI; prepare scoped commits.
+
+### Review
+- Eight new stateless types, 53 total (52 stateless plus Control Delay); existing scalar RF route and all 22 reference graphs unchanged. Two additive GUI presets execute actual graph artifacts.
+- 106 final focused tests passed (34 signal, 67 propagation, 5 integration). Earlier full regression collected 1,227 tests, all passed; 14 additional propagation validation cases passed in the final focused run. Final all-suite rerun pending.
+- Independent pre-baseband graph capture at remote d0971031: 22/22 parity, all 198 criteria, 2,268 numeric and 260 other result leaves exact, max absolute and relative delta 0. Exclude 15 elapsed timing values. Original 18 PASS, two known discrepancies and two DATA REQUIRED states remain.
+- Real Chromium browser: baseband 7/7, reference 22/22, graph 8/8, wizard 12/12, maturity 7/7, access/mount/visual/general regressions passed. Seven actual screenshots captured. TypeScript/production build and clean wheel verified, including byte-exact assets and both baseband modules.
+- Limits: finite aligned SISO frames, ideal scalar isotropic direct and quantized RIS coefficient, optional rounded sample delay. No serial RIS geometry, MIMO, calibrated element pattern/coupling, blind timing, CFO, fractional delay or hardware/measurement validation. Focus uses oracle geometry; receiver uses received pilots only, payload truth solely for evaluation.
+- No production deployment or main merge; hosted Actions results tracked separately on the feature branch.

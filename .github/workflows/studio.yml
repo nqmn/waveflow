@@ -51,6 +51,7 @@ jobs:
                            'app/studio_graph_research_ml.py', 'app/studio_graph_research_csi.py',
                            'app/studio_template_migration.py',
                            'app/studio_temporal.py', 'app/studio_experiments.py',
+                           'app/studio_iq.py', 'app/studio_iq_propagation.py',
                            'app/static/access.css', 'app/static/classic.css', 'app/static/studio/index.html'):
                   assert path in files, path
           PY
@@ -70,3 +71,4 @@ jobs:
           python tools/studio_reference_smoke.py
           python tools/studio_wizard_smoke.py
           python tools/studio_maturity_smoke.py
+          python tools/studio_baseband_smoke.py

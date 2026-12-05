@@ -33,7 +33,7 @@ remain batch computations rather than live synchronized streams.
 
 Bounds: 1–64 ticks, 0.001–10 s step, 512 total component executions, 16 total
 heavy component executions, 512 candidate route evaluations, 24 MB cumulative
-temporal evidence. Velocity is ±100 m/s per axis, only for existing UE/Human
+temporal evidence. Velocity is ±100 m/s per axis, only for existing UE/Human/IQ Receiver
 IDs; position remains within Studio's ±10000 m bounds. Underlying graph and
 native component limits still apply.
 

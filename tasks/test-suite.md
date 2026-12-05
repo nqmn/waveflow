@@ -28,6 +28,9 @@ benchmarks, or dataset tools that are not intended for automated pytest runs.
 | `test_studio_canvas_dataset.py` | pytest | 41 | Canvas RF dataset generation | Physical scene vs layout independence, native engine parity, stable RIS selection/ties, random/grid/trajectory/human sampling, RF and wall sweeps, exact seeds/RNG isolation, bounds, CSV training and frozen inference |
 | `test_studio_dataset.py` | pytest | 31 | Native dataset generation | All four builders, independent angle/distance checks, CLI CSV parity, deterministic seeds/RNG isolation, direct and CSV-reloaded ML training/frozen inference, invalid settings and graph/azimuth guards, stable browser-normalized model fingerprint |
 | `test_studio_graph.py` | pytest | 34 | Typed graph runtime | Legacy generic template coverage paths retained for compatibility, typed handles, fan-in, cycles, stable order, bounds, deterministic evidence, API/CLI and immutable references |
+| `test_studio_iq_signal.py` | pytest | 34 | Complex baseband signal | Native QPSK/16-QAM, TX mW normalization, pilot-only LS, OFDM CP/FFT/FIR oracle, noise variance, RNG isolation, CSI rows, invalid reference and numeric bounds |
+| `test_studio_iq_propagation.py` | pytest | 67 | Complex baseband propagation | Friis and carrier phase, binary quantization and spherical element sum, explicit/beam states, walls, causal delay, coherent cancellation, frame/geometry bounds |
+| `test_studio_baseband.py` | pytest | 5 | Baseband graph integration | Independent direct path coefficient, typed reference, replay and ordering, receiver motion, power factorial oracle, API and CLI parity |
 | `test_studio_temporal.py` | pytest | 32 | Stateful temporal execution | Atomic delayed control, native RF/ML closed loop, motion and analytic radar, initial state/seed replay, DAG parity, bounds, authenticated API/CLI |
 | `test_studio_experiments.py` | pytest | 33 | Scientific experiment runner | Cartesian RF parity, stochastic seed variance, manifest replay, final tick, scalar/metric validation, descriptive statistics, budgets, CSV safety, authenticated API/CLI |
 | `test_studio_graph_rf.py` | pytest | 16 | Graph RF adapters | Native wireless/cascade parity, selection, phase/codebook, beam sweep, metrics, waveform and path engine boundaries |
@@ -386,10 +389,10 @@ have automated test coverage in the current repo:
 | Area | Gap |
 |---|---|
 | SimRIS parity | Full MATLAB v18 parity incomplete: exact branch-by-branch numerical equivalence and true MATLAB/Octave golden-output comparison remain unvalidated |
-| Friis equation cross-check | No test computes FSPL analytically and compares at specific GHz frequencies |
+| Friis equation cross-check | I/Q direct coefficient and phase verified against independent analytical Friis at 5.8 GHz; wider cross-engine parity remains open |
 | Near-field transition | Fraunhofer boundary detection is implemented; behavior not tested |
-| OFDM orthogonality | No subcarrier leakage test |
-| EVM under ideal channel | No EVM measurement under simulated AWGN/Rician channel (only from paper SDR measurements) |
+| OFDM orthogonality | Complex OFDM pilot/FFT/CP and FIR oracle verified; CFO, timing offset and out-of-band leakage characterization remain open |
+| EVM under ideal channel | Finite I/Q pilot receiver BER/EVM and AWGN verified; independent Rician and measured receiver calibration remain open |
 | Rician PDF distribution | Statistical PDF test not implemented |
 | Doppler shift | Not implemented in core |
 | Mobility/temporal coherence | Studio finite constant-velocity ticks and beam-command delay verified; temporally correlated RF fading and continuous-time mobility in core remain unvalidated |
@@ -518,3 +521,5 @@ Component graph browser smoke: `python tools/studio_graph_smoke.py --screenshots
 Full reference migration: `PYTHONPATH=. python tools/studio_migration_audit.py` compares every original deterministic result leaf and frozen criterion against the corresponding graph. The regression enforces parity, not a new measurement claim. `tools/studio_reference_smoke.py --screenshots` runs all 22 migrated graphs through the actual authenticated Studio UI and captures the schematic and benchmark evidence. Specialized batch algorithms now execute as graph components; arbitrary continuous loops or live hardware remain out of scope.
 
 Temporal and experiment browser smoke: `PYTHONPATH=. python tools/studio_maturity_smoke.py --screenshots` checks authenticated motion/tick evidence, native 10 dB Tx-power/SNR factor oracle, CSV/JSON, final-tick metrics, stale evidence invalidation, and a two-delay atomic feedback cycle. New evidence in `docs/studio/maturity`; included in CI. General state types, temporally correlated channels, continuous event scheduling, live hardware, formal inferential statistics and independent physical replicates remain unvalidated.
+
+Baseband browser smoke: `PYTHONPATH=. python tools/studio_baseband_smoke.py --screenshots` validates real 1-bit RIS and OFDM graphs, coherent sum, complex sample/spectrum views and CSV, decoded constellation/CSI, receiver mobility and paired-seed EVM sweep. Included in Studio CI; seven screenshots in `docs/studio/baseband`. Ideal scalar finite frames, not hardware/measurement or full-wave validation.

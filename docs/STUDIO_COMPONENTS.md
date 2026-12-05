@@ -1,6 +1,6 @@
 # WaveFlow Studio — component coverage
 
-All 45 palette types have a typed execution contract (44 stateless types, one temporal-only Control Delay). Context markers
+All 53 palette types have a typed execution contract (52 stateless types, one temporal-only Control Delay). Context markers
 participate in scene geometry; they do not manufacture signal artifacts.
 See [the graph execution guide](STUDIO_GRAPH.md) for instructions, limits and
 evidence. No external ML framework service or live hardware is required.
@@ -23,6 +23,7 @@ evidence. No external ML framework service or live hardware is required.
 | Connected Multiuser Geometry, Multiuser Channel Audit, Multiuser GNN Trainer (3) | Resolve wired receiver set and calculate multiuser equations or train/evaluate synthetic GNN with original holdout. |
 | Research Dataset, Beam Ranking Model, Pedestrian Phase Model (3) | Local dataset or explicit synthetic input; measured beam ranking, bounded distillation and pedestrian/phase batch evaluation. |
 | CSI Policy (1) | Causal prepared CSI plus held-out predictor artifacts, optional raw and same-split ablation; independent policy/oracle score. |
+| I/Q Transmitter, I/Q Free-space Path, I/Q RIS, I/Q Coherent Combiner, I/Q Gain, I/Q FIR Filter, I/Q Noise, I/Q Receiver (8) | Finite QPSK/16-QAM/OFDM frames, ideal scalar propagation, quantized reflection states, complex summation, pilot-only equalization, BER/EVM and CSI rows. See [baseband guide](STUDIO_BASEBAND.md). |
 | Control Delay (1) | Temporal-only, typed beam-command unit delay; initial absolute azimuth, end-of-tick capture and next-tick output. |
 
 Implementation: [backend graph contract](../app/studio_graph.py),
@@ -34,9 +35,9 @@ Implementation: [backend graph contract](../app/studio_graph.py),
 | Priority | Capability | Boundary / remaining work |
 | --- | --- | --- |
 | P0 | Hardware and measurement input | Live RF pilots/CSI, LiDAR/radar/camera drivers, calibration, synchronized recording; current replay is a bounded observation frame, not a stream. |
-| P0 | RF fidelity | Serial RIS links, coherent combining, explicit complex tensors, arbitrary per-element signal propagation and phase strategies. The fixed-panel ideal far-field diagnostic is separate from link SNR. |
-| P1 | Extended temporal simulation | Finite clock, constant-velocity UE/human motion and explicit beam-command delay are implemented. General state types, adaptive power/rate, ARQ, event-driven scheduling and correlated fading remain open. Ordinary graph runs still reject cycles. |
-| P1 | Baseband and S-parameters | Typed TX/RX complex sample streams, propagation and modulation; Touchstone, mismatch and frequency-dependent stages. Current OFDM node performs native analysis. |
+| P0 | RF fidelity | Coherent direct/RIS combining and ideal per-element phase states are implemented in the separate scalar I/Q path. Serial RIS geometry, calibrated electromagnetic response, polarization, mutual coupling and MIMO tensors remain open. |
+| P1 | Extended temporal simulation | Finite clock, constant-velocity UE/human/IQ receiver motion and explicit beam-command delay are implemented. General state types, adaptive power/rate, ARQ, event-driven scheduling and correlated fading remain open. Ordinary graph runs still reject cycles. |
+| P1 | Baseband and S-parameters | Typed finite TX/RX I/Q frames and complex FIR stages are implemented. Continuous synchronization, fractional delay, clock/frequency offset, MIMO, coding, Touchstone and impedance/mismatch models remain open. |
 | P1 | Generalized ML and sensing | Additional paper methods, authentic measured held-out datasets, calibrated image/depth and general sensor fusion estimators; observations alone do not establish fusion accuracy. |
 | P2 | Native beam predictor registry | Expose trusted predictor weights and every native algorithm with explicit fallback evidence. The generic graph sweep offers four native algorithms, not the complete native ML registry. |
 | P2 | Extended experiment manager | Bounded factorial graph/temporal sweeps, paired seeds, raw rows, descriptive statistics and manifest export are implemented. Formal hypothesis tests, independent replicate design, data versioning, distributed runs and experiment registry remain open. |

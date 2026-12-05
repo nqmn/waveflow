@@ -1,7 +1,7 @@
 # Universal component execution engine
 
 Studio executes a typed, finite component graph using the existing Python
-simulator. The 44 original palette types have handlers, including 18 reusable research components for all 22 migrated reference templates. Control Delay adds a 45th type for temporal execution only. Frozen expected values remain separate from the editable graphs.
+simulator. All 53 palette types have handlers: the original 44 stateless types (including 18 reusable research components for all 22 migrated reference templates), eight baseband I/Q types, and the temporal-only Control Delay. Frozen expected values remain separate from the editable graphs.
 
 ## Quick start
 
@@ -72,10 +72,10 @@ Replay is a single observation frame, not a continuous live sensor stream.
 
 ## Execution contract
 
-- Backend validates explicit port handles and domains (RF, sensor, ML, control),
+- Backend validates explicit port handles and domains (RF, sensor, ML, control, I/Q, TX reference),
   unique edges, required inputs, per-port cardinality and all-domain cycles.
 - Nodes execute once in topological order, with stable node-ID ordering for
-  independent nodes. Fan-in is implemented at UE, Preprocessing and RF Metrics.
+  independent nodes. Fan-in is explicitly declared by the registry, including UE, Preprocessing, RF Metrics, specialized research blocks and the I/Q coherent combiner.
   Wall and Human are context-only nodes.
 - Edges carry actual typed in-memory artifacts, with inspectable summaries,
   execution order and SHA-256 of executable inputs. No arbitrary code runs.
@@ -83,10 +83,10 @@ Replay is a single observation frame, not a continuous live sensor stream.
   graph request; native per-operation bounds also apply.
 - Wireless RF candidates are independently evaluated through existing link
   engines and selected on SNR; no serial or coherent multi-RIS propagation is
-  implied. Check the native engine-used and fallback metadata. The fixed-panel
+  implied by those legacy RF connections. The separate I/Q domain supports coherent direct/reflected path summation. Check the native engine-used and fallback metadata. The fixed-panel
   diagnostic uses an ideal quantized far-field model separate from native SNR.
 - Wired RF is a matched flat-loss cascade. OFDM and path selection are native
-  analysis blocks, not a universal complex-sample propagation engine.
+  analysis blocks. The separate [complex baseband engine](STUDIO_BASEBAND.md) supports finite complex samples, pilot CSI and BER/EVM without changing the original RF artifacts.
 - Sensors are synthetic geometry or bounded replay. No live device, measured
   accuracy, RGB rendering or calibrated sensor-fusion performance is claimed.
 - Ordinary graph runs remain stateless, acyclic and finite. **Temporal** uses the same scheduler for each tick, cutting only incoming Control Delay dependencies and committing their state simultaneously after the tick. Continuous-time channels and hardware streaming remain outside the runtime. See [temporal and experiment guide](STUDIO_TEMPORAL_EXPERIMENTS.md).
