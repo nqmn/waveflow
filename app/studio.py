@@ -43,6 +43,7 @@ paper / liu2024 / vordonis2025                     Published calculation replay
 nazar-channel / nazar-gnn                         LiDAR-RIS model and GNN
 deepsense / zakeri-kd / sigma-isac / jrdb-human    Sensor data and predictive experiments
 ml-train / ml-predict / ml-beam-evaluate          Wired standalone ML workflow
+csi-dataset                                       Generate synthetic complex CSI rows
 This CLI does not execute OS commands, read arbitrary files, or modify the project."""
 
 
@@ -394,6 +395,9 @@ def _cascade(nodes, edges):
 def run_project(data):
     nodes, edges, settings, selection = _project(data)
     action = data.get("action")
+    if action == "csi-dataset":
+        from app.studio_csi_forecast import generate_csi_dataset
+        return generate_csi_dataset(data, settings)
     if not isinstance(action, str) or action not in {
         "connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
         "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "ml-train", "ml-predict", "ml-beam-evaluate",
@@ -514,12 +518,12 @@ def _cli(data):
         return {"output": "\n".join(lines)}
     name = {"signal": "connect", "find_paths": "paths"}.get(name, name)
     if name not in {"connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
-                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "ml-train", "ml-predict", "ml-beam-evaluate"}:
+                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "ml-train", "ml-predict", "ml-beam-evaluate", "csi-dataset"}:
         raise ValidationError("Unsupported command. Type help for the safe Studio command list.")
     run_data = {**data, "action": name,
                 "selection": dict(_mapping(data.get("selection", {}), "Selection")),
                 "settings": dict(_mapping(data.get("settings", {}), "Settings"))}
-    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "ml-train", "ml-predict", "ml-beam-evaluate"):
+    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "ml-train", "ml-predict", "ml-beam-evaluate", "csi-dataset"):
         valid_lengths = {0}
         kinds = []
     elif name in ("direct", "paths"):

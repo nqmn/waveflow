@@ -125,3 +125,6 @@
 .ml-model-note{border-left:3px solid #905ad8}
 .ml-model-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
 @media(max-width:1000px){.ml-context{gap:7px}.ml-context .ml-summary{flex-basis:100%}.ml-context .ml-controls{flex:1}}
+
+.ml-csi-horizon{display:inline-flex;align-items:center;gap:.35rem;font-size:.75rem}
+.ml-csi-horizon input{width:3.6rem;min-width:0}

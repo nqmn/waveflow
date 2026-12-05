@@ -511,6 +511,10 @@ def run_predictor(data):
     _require(action in {"ml-train", "ml-predict"}, "Predictor action must be ml-train or ml-predict")
     training = action == "ml-train"
     x, y, groups = _dataset(data, cfg, training)
+    csi = False
+    if training:
+        from app.studio_csi_forecast import csi_contract
+        csi = csi_contract(data["dataset"], cfg)
     warnings = ["Tabular ML evaluates supplied features and labels; it does not authenticate measured data or execute live sensors.",
                 "Inference latency is measured host wall-clock time, including artifact validation and transform (batch average), not a device benchmark."]
     artifacts = {}
@@ -555,6 +559,10 @@ def run_predictor(data):
     elapsed = (perf_counter() - start) * 1e3
     metrics = _scores(y[index] if y is not None else None, pred, cfg)
     result.update(metrics)
+    if csi:
+        from app.studio_csi_forecast import csi_scores
+        result.update(csi_scores(data["dataset"], index, y[index], pred))
+        warnings.append("CSI benchmark holds out entire trajectories; positive gain means lower NMSE than last-observed CSI.")
     result.update({"predicted_rows": len(index), "scored_rows": len(index) if y is not None else 0,
                    "inference_ms": elapsed, "inference_latency_ms_per_row": elapsed / len(index),
                    "model_bytes": len(encoded), "model_sha256": sha256(encoded).hexdigest()})

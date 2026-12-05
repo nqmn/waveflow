@@ -80,6 +80,8 @@ function Workspace(){
  const mlActive=project.nodes.some(n=>['data-input','ml-predictor','prediction-output'].includes(n.type));
  const mlData=isMLDataset(project.dataset)?project.dataset:undefined;
  const predictors=project.nodes.filter(n=>n.type==='ml-predictor');
+ const csiPreset=predictors.length===1&&predictors[0].params.groupColumn==='trajectory_id'&&predictors[0].params.targets==='csi_future_re,csi_future_im';
+ const [csiHorizon,setCsiHorizon]=useState(2);
  const hasBeamBridge=project.edges.some(e=>project.nodes.find(n=>n.id===e.source)?.type==='ml-predictor'&&project.nodes.find(n=>n.id===e.target)?.type==='controller'&&project.edges.some(f=>f.source===e.target&&project.nodes.find(n=>n.id===f.target)?.type==='ris'));
  const mlFileRef=useRef<HTMLInputElement>(null),modelFileRef=useRef<HTMLInputElement>(null);
  const fileRef=useRef<HTMLInputElement>(null);const datasetRef=useRef<HTMLInputElement>(null);const termRef=useRef<HTMLDivElement>(null);const snapshotRef=useRef(project);const requestRef=useRef(0);const selectedNode=project.nodes.find(n=>n.id===selected);const outputRef=useRef<HTMLDivElement>(null);
@@ -128,6 +130,28 @@ function Workspace(){
   const dataset=parseMLCSV(await file.text());if(requestRef.current!==revision)throw Error('Project changed during file import. Reopen the file.');
   const p={...project,dataset};mlPayloadFits(p);commit(p);message('CSV attached · '+file.name+' · '+dataset.rows.length+' rows');
  }catch(e){message('CSV import error: '+(e as Error).message);setDock('Diagnostics');setBottomOpen(true)}finally{if(mlFileRef.current)mlFileRef.current.value=''}};
+ const generateCSI=async()=>{
+  if(busy||!csiPreset||hasBeamBridge)return;
+  if((project.dataset||project.predictor_model)&&!window.confirm('Replace the attached dataset and clear the frozen model?'))return;
+  const revision=requestRef.current;
+  setBusy(true);setLast('Generating CSI dataset…');
+  try{
+   const response=await fetch('/studio/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'csi-dataset',settings:{seed:project.settings.seed},csi:{horizon:csiHorizon}})});
+   const body=await response.json();
+   const dataset=body.artifacts?.dataset,cfg=body.artifacts?.predictor_config;
+   if(!response.ok||body.error||!isMLDataset(dataset)||!cfg)throw Error(body.error||'Invalid CSI dataset response.');
+   if(revision!==requestRef.current){message('CSI result ignored: project changed.');return;}
+   const nodes=project.nodes.map(n=>n.type==='ml-predictor'?{...n,params:{...n.params,algorithm:cfg.algorithm,task:cfg.task,features:cfg.features,targets:cfg.targets,groupColumn:cfg.groupColumn,seed:cfg.seed,testFraction:cfg.testFraction}}:n);
+   const next={...project,nodes,dataset};delete next.predictor_model;
+   mlPayloadFits(next);commit(next);setLast('CSI dataset attached');message(dataset.rows.length+' synthetic CSI rows attached. Train model to compare with persistence.');
+  }catch(e){message('CSI generation error: '+(e as Error).message);setDock('Diagnostics');setBottomOpen(true)}finally{setBusy(false)}
+ };
+ const exportCSICSV=()=>{
+  if(!mlData||mlData.source_kind!=='synthetic-csi-forecast')return;
+  const table=[mlData.columns,...mlData.rows];
+  const field=(value:number|string)=>'"'+String(value).replaceAll('"','""')+'"';
+  saveFile('waveflow-csi-forecast.csv',table.map(row=>row.map(field).join(',')).join('\n')+'\n','text/csv;charset=utf-8');
+ };
  const attachPredictorModel=(value:unknown,preserveResult=false)=>{try{
   const model=parsePredictorArtifact(value);
   if(predictors.length!==1)throw Error('Attach one model to a project with exactly one ML Predictor.');
@@ -224,18 +248,21 @@ function Workspace(){
  <header className="topbar"><div className="brand"><span className="brand-icon"><Activity size={24}/></span><div><strong>WaveFlow <span>Studio</span></strong><small>RF, SENSING & WIRELESS INTELLIGENCE</small></div></div><div className="project-title"><span>PROJECT /</span><b>{project.name}</b><span className="version">v2.1</span></div><div className="top-right"><span className="engine-indicator"><i/>{busy?'Executing':'Python engine'}</span><button title={dark?'Light theme':'Dark theme'} onClick={()=>setDark(!dark)}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button><a href="/" title="Legacy web interface">Classic ↗</a></div></header>
  <nav className="menubar"><button onClick={()=>replace(blank())}>New</button><button onClick={()=>fileRef.current?.click()}>Open</button><button onClick={download}>Save project</button><button className="reference-menu-button" onClick={()=>setLibraryOpen(true)}><BookOpen size={13}/> Reference templates</button><span className="line"/><button onClick={undo} disabled={!history.length}>Undo</button><button onClick={redo} disabled={!future.length}>Redo</button><span className="line"/><button onClick={()=>{setDock('Diagnostics');setBottomOpen(true)}}>Diagnostics</button><button onClick={()=>{setDock('Terminal');setBottomOpen(true)}}>Terminal</button><span className="menubar-right">Workspace / Engineering design</span><input type="file" accept=".json,application/json" hidden ref={fileRef} onChange={e=>upload(e.target.files?.[0])}/></nav>
  <div className="ribbon">
-  <div className="ribbon-group"><button title="New project" onClick={()=>replace(blank())}><File size={18}/><small>New</small></button><button title="Open project" onClick={()=>fileRef.current?.click()}><FolderOpen size={18}/><small>Open</small></button><button title="Save project" onClick={download}><Download size={18}/><small>Export</small></button><select aria-label="Reference preset" value="" onChange={e=>{if(e.target.value)replace(preset(e.target.value))}}><option value="">Reference presets</option><option value="indoor">Indoor RIS</option><option value="multi">Multi-RIS corridor</option><option value="direct">Direct link</option><option value="cascade">RF receive cascade</option><option value="ml-predictor">ML Predictor workflow</option><option value="ml-beam">ML beam regression workflow</option></select></div>
+  <div className="ribbon-group"><button title="New project" onClick={()=>replace(blank())}><File size={18}/><small>New</small></button><button title="Open project" onClick={()=>fileRef.current?.click()}><FolderOpen size={18}/><small>Open</small></button><button title="Save project" onClick={download}><Download size={18}/><small>Export</small></button><select aria-label="Reference preset" value="" onChange={e=>{if(e.target.value)replace(preset(e.target.value))}}><option value="">Reference presets</option><option value="indoor">Indoor RIS</option><option value="multi">Multi-RIS corridor</option><option value="direct">Direct link</option><option value="cascade">RF receive cascade</option><option value="ml-predictor">ML Predictor workflow</option><option value="ml-beam">ML beam regression workflow</option><option value="csi-forecast">CSI Forecasting (synthetic)</option></select></div>
   <div className="ribbon-group"><button disabled={!history.length} title="Undo" onClick={undo}><Undo2 size={17}/><small>Undo</small></button><button disabled={!future.length} title="Redo" onClick={redo}><Redo2 size={17}/><small>Redo</small></button><button disabled={!selectedNode} title="Delete component" onClick={remove}><Trash2 size={17}/><small>Delete</small></button><button className={snap?'active':''} title="Toggle grid snap" onClick={()=>setSnap(!snap)}><Grid2X2 size={17}/><small>Snap</small></button></div>
   <div className="ribbon-group simulation-ribbon"><button className="primary" disabled={busy} onClick={()=>run('connect')}><Play size={17} fill="currentColor"/><small>Connect</small></button><button disabled={busy} onClick={()=>run('sweep')}><Activity size={17}/><small>Sweep</small></button><button disabled={busy} onClick={()=>run('paths')}><Layers size={17}/><small>Paths</small></button><button disabled={busy} onClick={()=>run('waveform')}><Activity size={17}/><small>OFDM</small></button><button disabled={busy} onClick={()=>run('cascade')}><Radio size={17}/><small>Cascade</small></button><button disabled={busy} onClick={()=>run('direct')}><Wifi size={17}/><small>Direct</small></button></div>
   <div className="ribbon-kpis"><div><small>RECEIVED POWER</small><b>{fmt(result?.pwr_dBm??cascade?.pwr_dBm)} <sub>dBm</sub></b></div><div><small>SNR</small><b>{fmt(result?.snr_dB??beam?.best_snr_dB)} <sub>dB</sub></b></div><div><small>BEAM</small><b>{fmt(result?.beam_angle??beam?.best_angle_deg,1)} <sub>°</sub></b></div></div>
  </div>
  {template&&<div className="reference-context"><div><BookOpen size={16}/><span><b>{template.title}</b><small>Editable reference copy · {actionLabel(template.action)}</small></span></div><span className={'reference-badge '+validationClass(validationReport)}>{validationLabel(validationReport)}</span>{template.dataset_schema&&<><input ref={datasetRef} hidden type="file" accept=".json,application/json" aria-label="Dataset JSON file" onChange={e=>uploadDataset(e.target.files?.[0])}/><button className="research-button" disabled={busy} onClick={()=>datasetRef.current?.click()}><FolderOpen size={14}/> {project.dataset?'Replace dataset':'Import dataset'}</button>{project.dataset&&<button className="research-button" disabled={busy} onClick={removeDataset} title="Remove attached dataset"><Trash2 size={14}/></button>}</>}<button className="research-button" disabled={busy} onClick={runReference}><Play size={14}/> Run simulation</button><button className="research-button reference-primary" disabled={busy} onClick={validateReference}><ClipboardCheck size={15}/> Validate results</button></div>}
  {mlActive&&<div className="reference-context ml-context">
- <div className="ml-summary"><Activity size={18}/><span><b>ML Predictor workflow</b><small>{mlData?mlData.rows.length+' rows · '+mlData.columns.length+' columns · '+(mlData.source_kind==='synthetic-demo'?'Synthetic example':'Local dataset'):'No CSV dataset'} · {project.predictor_model?'Frozen '+project.predictor_model.algorithm+' attached':'No frozen model'}</small></span></div>
+ <div className="ml-summary"><Activity size={18}/><span><b>ML Predictor workflow</b><small>{mlData?mlData.rows.length+' rows · '+mlData.columns.length+' columns · '+(mlData.source_kind==='synthetic-csi-forecast'?'Synthetic CSI':mlData.source_kind==='synthetic-demo'?'Synthetic example':'Local dataset'):'No CSV dataset'} · {project.predictor_model?'Frozen '+project.predictor_model.algorithm+' attached':'No frozen model'}</small></span></div>
  <div className="ml-controls">
  <input ref={mlFileRef} type="file" accept=".csv,text/csv" aria-label="ML CSV file" hidden onChange={e=>uploadMLCSV(e.target.files?.[0])}/>
  <input ref={modelFileRef} type="file" accept=".json,application/json" aria-label="Predictor model JSON file" hidden onChange={e=>uploadPredictorModel(e.target.files?.[0])}/>
  <button className="research-button" disabled={busy} onClick={()=>mlFileRef.current?.click()}><FolderOpen size={14}/> Import CSV</button>
+ {csiPreset&&!hasBeamBridge&&<><label className="ml-csi-horizon">Horizon <input aria-label="Forecast horizon (steps)" type="number" min={1} max={16} value={csiHorizon} onChange={e=>setCsiHorizon(Number(e.target.value))}/></label><button className="research-button" disabled={busy||!Number.isInteger(csiHorizon)||csiHorizon<1||csiHorizon>16} onClick={generateCSI}><Activity size={14}/> Generate CSI dataset</button></>}
+ {mlData?.source_kind==='synthetic-csi-forecast'&&<button className="research-button" disabled={busy} onClick={exportCSICSV}><Download size={14}/> Export CSI CSV</button>}
+
  {mlData&&<button className="research-button ml-icon" disabled={busy} onClick={removeDataset} title="Remove ML dataset" aria-label="Remove ML dataset"><Trash2 size={14}/></button>}
  <button className="research-button" disabled={busy||predictors.length!==1} onClick={()=>modelFileRef.current?.click()}><ArrowUpFromLine size={14}/> Import model</button>
  {project.predictor_model&&<><button className="research-button ml-icon" disabled={busy} onClick={downloadPredictorModel} title="Export attached model" aria-label="Export attached model"><Download size={14}/></button><button className="research-button ml-icon" disabled={busy} onClick={removePredictorModel} title="Detach model" aria-label="Detach model"><Trash2 size={14}/></button></>}

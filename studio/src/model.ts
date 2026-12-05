@@ -56,11 +56,14 @@ export function preset(key:string):Project{
  p.nodes=[createComponent('data-input','DATA1',0,0,20,80),createComponent('features','FEAT1',0,0,235,80),createComponent('ml-predictor','PRED1',0,0,450,80,{algorithm:'ridge',task:'regression',features:'measured_bearing_deg,range_m',targets:'azimuth_deg',groupColumn:'capture_group'}),createComponent('controller','CTL1',0,0,665,80,{policy:'predicted-azimuth',predictionRow:0,target:'azimuth_deg'}),createComponent('prediction-output','OUT1',0,0,665,-90),createComponent('ap','AP1',0,2,235,290),createComponent('ris','RIS1',5,2,665,290),createComponent('ue','UE1',8,8,880,290)];
  p.edges=[makeLink('DATA1','FEAT1','sensor-out','sensor-in'),makeLink('FEAT1','PRED1','ml-out','ml-in'),makeLink('PRED1','CTL1','control-out','control-in'),makeLink('PRED1','OUT1','control-out','control-in'),makeLink('CTL1','RIS1','control-out','control-in'),makeLink('AP1','RIS1'),makeLink('RIS1','UE1')];
  p.dataset=demoMLBeamDataset();
- }else if(key==='ml-predictor'){
+ }else if(key==='ml-predictor'||key==='csi-forecast'){
  p.name='ML Predictor · synthetic example';
  p.nodes=[createComponent('data-input','DATA1',0,0,30,110),createComponent('features','FEAT1',0,0,245,110),createComponent('ml-predictor','PRED1',0,0,465,110,{groupColumn:'capture_group'}),createComponent('prediction-output','OUT1',0,0,685,110)];
  p.edges=[makeLink('DATA1','FEAT1','sensor-out','sensor-in'),makeLink('FEAT1','PRED1','ml-out','ml-in'),makeLink('PRED1','OUT1','control-out','control-in')];
- p.dataset=demoMLDataset();
+ if(key==='csi-forecast'){
+  p.name='CSI Forecasting | synthetic';
+  p.nodes=p.nodes.map(n=>n.type==='ml-predictor'?{...n,params:{...n.params,algorithm:'ridge',task:'regression',groupColumn:'trajectory_id',features:Array.from({length:4},(_,k)=>['csi_re_lag'+k,'csi_im_lag'+k]).flat().join(','),targets:'csi_future_re,csi_future_im',testFraction:.25}}:n);
+ }else p.dataset=demoMLDataset();
  }else if(key==='cascade'){
  p.name='RF receive cascade';
  p.nodes=[createComponent('rf-source','SRC1',0,0,40,90),createComponent('amp','LNA1',0,0,270,90),createComponent('filter','BPF1',0,0,500,90),createComponent('rf-receiver','RX1',0,0,730,90)];
