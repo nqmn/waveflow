@@ -1,7 +1,7 @@
 # Universal component execution engine
 
 Studio executes a typed, finite component graph using the existing Python
-simulator. All 25 palette types have handlers; editable graphs and frozen
+simulator. All 26 palette types have handlers; editable graphs and frozen
 research references intentionally have different meanings.
 
 ## Quick start

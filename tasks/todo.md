@@ -3173,6 +3173,6 @@ Change budget: graph dispatcher and three isolated handler modules, Studio UI ca
 
 ### Review
 - Full regression: 1,022 passed, 1 skipped, 2 pre-existing pytest deprecation warnings. 83 new graph tests across runtime, RF, sensing and ML adapters.
-- All 25 palette types have handlers. All 22 original references pass their expected regression checks; browser validation preserves 18 PASS, 2 paper discrepancies (09/11), and 2 DATA REQUIRED (14/17). General graph tests cover 16 original graphs, one SiGMA copy with explicit known-target association, and five native RF subgraphs; specialized paper models remain reference-scoped.
+- All 26 palette types have handlers. All 22 original references pass their expected regression checks; browser validation preserves 18 PASS, 2 paper discrepancies (09/11), and 2 DATA REQUIRED (14/17). General graph tests cover 16 original graphs, one SiGMA copy with explicit known-target association, and five native RF subgraphs; specialized paper models remain reference-scoped.
 - Production Vite/Classic build, wheel inclusion, general Studio browser regression, all 22 reference browser workflows, eight graph browser evidence checks (including frozen inference) and screenshot captures passed.
 - Hosted GitHub Actions results and hardware/measurement validation are separate from the local regression; no deployment or main-branch merge is in scope.

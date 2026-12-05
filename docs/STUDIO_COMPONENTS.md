@@ -1,6 +1,6 @@
 # WaveFlow Studio — component coverage
 
-All 25 palette types have a typed graph execution contract. Context markers
+All 26 palette types have a typed graph execution contract. Context markers
 participate in scene geometry; they do not manufacture signal artifacts.
 See [the graph execution guide](STUDIO_GRAPH.md) for instructions, limits and
 evidence. No external ML framework service or live hardware is required.
