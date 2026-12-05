@@ -230,7 +230,7 @@ def _native_result(run_project, child, panel, ap, ue, index):
     actual = metrics.get("channel_model_used")
     _require(actual in ENGINE_CODES, f"Sample {index}, RIS {panel['name']}: unknown native engine")
     reason = metrics.get("channel_model_fallback_reason")
-    return vals, actual, reason, metrics.get("canvas_wall_loss_db", 0.0)
+    return vals, actual, reason, metrics.get("wall_loss_dB", 0.0)
 
 
 def generate_canvas_dataset(data, nodes, edges, settings, selection, run_project):
@@ -360,7 +360,7 @@ def generate_canvas_dataset(data, nodes, edges, settings, selection, run_project
         warnings.append("RF sweeps and wall translations are synchronised linear schedules across samples, not a Cartesian parameter sweep.")
     if walls and cfg["engine"] == "lightris":
         warnings.append("LightRIS wall loss is the sum of native line-of-sight attenuation on AP→RIS and RIS→UE, "
-                        "applied via its native extra path loss impairment; see per-panel wall loss diagnostics.")
+                        "applied once by the native link budget; see per-panel wall loss diagnostics.")
     if cfg["engine"] == "simris":
         warnings.append("SimRIS native connect runs without strict published-geometry preflight; its stochastic channel estimates "
                         "and geometry angle are not an exhaustive beam-optimization benchmark.")

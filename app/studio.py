@@ -15,6 +15,8 @@ import numpy as np
 
 from app.validators import InputValidator, ValidationError
 from core import RISNetwork
+from core.environment import Environment
+from utils.lightris import lightris_wall_losses
 from controller import RISController
 from risnet import ScenarioExecutionService
 
@@ -184,6 +186,21 @@ def _freq(params, default=5.8):
     return _number(params, ["freqGHz", "frequencyGHz", "frequency_GHz"], default, 0.01, 300)
 
 
+def _add_walls(environment, nodes):
+    """Use identical parsed canvas walls for all propagation consumers."""
+    for n in nodes:
+        if n["type"] != "wall":
+            continue
+        x, y, p = n["x"], n["y"], n["params"]
+        end = (_number(p, ["endX", "x2"], x + 2, -1e4, 1e4),
+               _number(p, ["endY", "y2"], y, -1e4, 1e4))
+        if (x, y) == end:
+            raise ValidationError(f"Wall {n['name']} must have nonzero length")
+        loss = _number(p, ["attenuationDb", "attenuation_dB"], 20, 0, 120)
+        environment.add_wall((x, y), end, loss, name=n["name"])
+    return environment
+
+
 def _make_network(nodes, options):
     net = StudioNetwork(options)
     defaults = [n["params"] for n in nodes if n["type"] == "ap"]
@@ -215,15 +232,7 @@ def _make_network(nodes, options):
                 antenna_gain_dBi=_number(p, ["antennaGainDb", "antenna_gain_dBi"], 3, -30, 50),
                 noise_figure_dB=_number(p, ["noiseFigureDb", "noise_figure_dB"], 6, 0, 40),
             )
-        elif kind == "wall":
-            end = (_number(p, ["endX", "x2"], x + 2, -1e4, 1e4),
-                   _number(p, ["endY", "y2"], y, -1e4, 1e4))
-            if (x, y) == end:
-                raise ValidationError(f"Wall {name} must have nonzero length")
-            net.add_wall(
-                (x, y), end,
-                _number(p, ["attenuationDb", "attenuation_dB"], 20, 0, 120), name=name,
-            )
+    _add_walls(net.environment, nodes)
     controller = RISController(net, net.environment)
     net.set_controller(controller)
     return net
@@ -284,6 +293,10 @@ def _sweep(net, ap, ris, ue, settings):
                       channel_model_requested=net.connect_options["channel_model"],
                       channel_model_used=engine,
                       channel_model_fallback_reason="; ".join(sorted(net.channel_fallback_reasons)) or None)
+    if result.get("channel_model_used") == "lightris":
+        result.update(lightris_wall_losses(
+            net.get(ap).pos, net.get(ris).pos, net.get(ue).pos, net.environment
+        ))
     result.pop("algo_object", None)
     return result, trace
 
@@ -394,7 +407,7 @@ def _cascade(nodes, edges):
             "model": "matched 50-ohm ideal two-port models; Friis noise cascade"}
 
 
-def run_project(data, *, _canvas_wall_loss=False):
+def run_project(data):
     nodes, edges, settings, selection = _project(data)
     action = data.get("action")
     if not isinstance(action, str) or action not in {
@@ -412,12 +425,14 @@ def run_project(data, *, _canvas_wall_loss=False):
         generators = [node for node in nodes if node["type"] == "dataset-generator"]
         if len(generators) == 1 and generators[0]["params"].get("mode") == "csi-time-series":
             from app.studio_csi_dataset import generate_csi_dataset
-            return generate_csi_dataset(data, nodes, edges, settings, selection)
+            return generate_csi_dataset(
+                data, nodes, edges, settings, selection, environment=_add_walls(Environment(), nodes)
+            )
         if len(generators) == 1 and generators[0]["params"].get("mode") == "canvas":
             from app.studio_canvas_dataset import generate_canvas_dataset
             return generate_canvas_dataset(
                 data, nodes, edges, settings, selection,
-                lambda project: run_project(project, _canvas_wall_loss=True),
+                run_project,
             )
         from app.studio_dataset import generate_dataset
         return generate_dataset(data, _seeded)
@@ -492,8 +507,11 @@ def run_project(data, *, _canvas_wall_loss=False):
         ris = _select(nodes, selection, "ris")
         if action == "sweep":
             result, trace = _sweep(net, ap, ris, ue, settings)
-            return {"action": action, "result": result, "trace": trace,
-                    "selection": {"ap": ap, "ris": ris, "ue": ue}}
+            reply = {"action": action, "result": result, "trace": trace,
+                     "selection": {"ap": ap, "ris": ris, "ue": ue}}
+            if net.environment.walls and result.get("channel_model_used") != "lightris":
+                reply["warnings"] = ["Canvas wall loss is only guaranteed for LightRIS link-based sweeps."]
+            return reply
         if action == "waveform":
             from controller.waveform_controller import WaveformController
             controller = WaveformController(net, net.environment)
@@ -509,24 +527,17 @@ def run_project(data, *, _canvas_wall_loss=False):
                     "instruments": _instruments(controller.ofdm_config, 42),
                     "warnings": ["WaveformController is a simplified OFDM model independent of the selected connect engine; "
                                  "instrument traces are generated TX source samples (core source seed 42), not RX samples."]}
-        # Only the canvas generator opts into native two-hop wall attenuation.
-        # Ordinary Studio links retain their original semantics. SimRIS does not
-        # consume this LightRIS-specific impairment; annotate the actual engine.
-        if _canvas_wall_loss:
-            _, ap_loss = net.environment.check_line_of_sight(net.get(ap).pos, net.get(ris).pos)
-            _, ue_loss = net.environment.check_line_of_sight(net.get(ris).pos, net.get(ue).pos)
-            wall_loss = ap_loss + ue_loss
-            net.set_impairments({"extra_path_loss_dB_ris": wall_loss})
         result = _SERVICE.execute_connect(
             net, "<studio-project>", ap_name=ap, ris_name=ris, ue_name=ue,
             beam_angle_deg=(_number(settings, "beamAngle", 0, -360, 360)
                             if settings.get("beamAngle") is not None else None),
         ).result
-        if _canvas_wall_loss:
-            result["canvas_wall_intersection_loss_db"] = wall_loss
-            result["canvas_wall_loss_db"] = wall_loss if result.get("channel_model_used") == "lightris" else 0.0
-        return {"action": action, "result": result, "phases": _phase_payload(net, ris),
-                "selection": {"ap": ap, "ris": ris, "ue": ue}}
+        reply = {"action": action, "result": result, "phases": _phase_payload(net, ris),
+                 "selection": {"ap": ap, "ris": ris, "ue": ue}}
+        if net.environment.walls and result.get("channel_model_used") == "simris":
+            reply["warnings"] = ["SimRIS Connect does not apply canvas wall loss. "
+                                 "Use LightRIS Connect or the temporal Canvas CSI builder."]
+        return reply
 
 
 def _cli(data):

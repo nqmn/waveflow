@@ -20,6 +20,7 @@ from app.studio_predictor import DATASET_SCHEMA, MAX_COLUMNS, MAX_FEATURES, MAX_
 from app.studio_csi_window import window_csi_sequences, _fingerprint as _table_fingerprint
 from app.validators import ValidationError
 from risnet.channels.simris import evaluate_simris_los_reference
+from utils.lightris import lightris_wall_losses
 
 C = 3e8  # Match the native SimRIS wavelength convention.
 CSI_SCALE = 1e6
@@ -205,7 +206,7 @@ def _trajectory_doppler_bound(tx, ris_positions, candidates, origin, end, wavele
 
 
 def _native_frame(tx, ris, rx, origin, side, wavelength, cfg, radio, residuals, displacement,
-                  shared_direct):
+                  shared_direct, *, reflected_loss_db=0.0, direct_loss_db=0.0):
     # Use the same far-field lower bound as SimRIS's published preflight.
     # The native preflight's absolute x=0 and absolute height rules are paper
     # scene conventions; do not claim to match those geometries arbitrarily.
@@ -237,7 +238,17 @@ def _native_frame(tx, ris, rx, origin, side, wavelength, cfg, radio, residuals, 
         g = _rician(g, residuals[1].at(displacement), k_linear)
         if direct is not None:
             direct = _rician(direct, residuals[2].at(displacement), k_linear)
-    return h * g, complex(direct[0]) if direct is not None else shared_direct
+    # Wall values describe power loss in dB. Scale the complex amplitude
+    # before coherent summation, independently for reflected and direct paths.
+    elements = h * g
+    if reflected_loss_db:
+        elements *= 10.0 ** (-reflected_loss_db / 20.0)
+    direct_value = shared_direct
+    if direct is not None:
+        direct_value = complex(direct[0])
+        if direct_loss_db:
+            direct_value *= 10.0 ** (-direct_loss_db / 20.0)
+    return elements, direct_value
 
 
 def _lidar_config(nodes, human, cfg):
@@ -273,7 +284,7 @@ def _lidar_observation(sensor, human_xyz, config, rng):
     return np.median(visible[:, :2], axis=0).tolist()
 
 
-def generate_csi_dataset(data, nodes, edges, settings, selection):
+def generate_csi_dataset(data, nodes, edges, settings, selection, *, environment=None):
     """Generate a bounded raw CSI capture and causally prepared lag windows."""
     start = perf_counter()
     cfg, p = _config(nodes, settings)
@@ -321,6 +332,10 @@ def generate_csi_dataset(data, nodes, edges, settings, selection):
     ] + (["lidar_x_m", "lidar_y_m"] if sensor else [])
     rows, trajectory_info = [], []
     max_bound = 0.
+    has_walls = environment is not None and bool(environment.walls)
+    max_reflected_loss = [0.] * len(panels)
+    reflected_frames = [0] * len(panels)
+    max_direct_loss, direct_frames = 0., 0
     for trajectory in range(cfg["trajectoryCount"]):
         rng = _rng(cfg["seed"], trajectory, 0)
         origin = base + np.r_[rng.uniform(-cfg["positionJitterM"], cfg["positionJitterM"], 2), 0.]
@@ -355,10 +370,22 @@ def generate_csi_dataset(data, nodes, edges, settings, selection):
             if sensor and step % lidar_cfg["scan_period_frames"] == 0:
                 lidar = _lidar_observation(sensor, rx, lidar_cfg, lidar_rng)
             csi, direct = [], None
+            direct_loss = 0.
+            if has_walls and cfg["includeDirect"]:
+                _, direct_loss = environment.check_line_of_sight(tx, rx)
+                max_direct_loss = max(max_direct_loss, float(direct_loss))
+                direct_frames += int(direct_loss > 0)
             for i, ris in enumerate(ris_positions):
+                reflected_loss = 0.
+                if has_walls:
+                    losses = lightris_wall_losses(tx, ris, rx, environment)
+                    reflected_loss = losses["wall_loss_dB"]
+                    max_reflected_loss[i] = max(max_reflected_loss[i], reflected_loss)
+                    reflected_frames[i] += int(reflected_loss > 0)
                 elements, direct = _native_frame(
                     tx, ris, rx, origin, candidates[i]["ris_side"], wavelength,
-                    cfg, radio, residuals[i], displacement, direct)
+                    cfg, radio, residuals[i], displacement, direct,
+                    reflected_loss_db=reflected_loss, direct_loss_db=direct_loss)
                 if cfg["profile"] == "groups":
                     csi.extend(complex(np.sum(elements[idx])) for idx in groups)
                     if cfg["includeDirect"]:
@@ -377,10 +404,27 @@ def generate_csi_dataset(data, nodes, edges, settings, selection):
         "Synthetic, narrowband SISO forced-LoS research model; not measured CSI or full spatially consistent SimRIS/3GPP.",
         "Native SimRIS deterministic LoS magnitudes and array steering are evaluated at each geometry. Carrier phase is exp(-j2π Δrange/λ) relative to each trajectory's initial deterministic phase; phase origin resets between trajectories.",
         "AP/RIS fixed; trajectories have constant XY velocity. There is no independent stochastic reseeding per CSI frame.",
-        "Native scenario determines the RIS planar array orientation; canvas normal/FOV, explicit walls, blockage and body scattering are not modeled. SimRIS published absolute scene preflight is not asserted.",
+        "Native scenario determines the RIS planar array orientation; canvas normal/FOV, diffraction and body scattering are not modeled. SimRIS published absolute scene preflight is not asserted.",
         "CSI is exact synthetic channel information under a fixed all-one phase probe or ideal simultaneous group sounding, not estimates from noisy RF pilots. The table uses real/imaginary coefficients × 1e6 (divide by 1e6 for complex amplitude).",
         "Windows use history up to and including anchor_step; labels are strictly future. Evaluate on whole held-out trajectories, or chronological purged windows. This does not establish real-environment generalization.",
     ]
+    if has_walls:
+        warnings.append(
+            "Fixed canvas walls use 2D per-segment penetration loss, scaling complex amplitude "
+            "by 10^(-loss_dB/20). Direct and reflected paths are attenuated separately before "
+            "summing. This adds no scattering, diffraction or wall reflections. Crossing a wall "
+            "edge can introduce a sharp change beyond the smooth-motion Doppler bound."
+        )
+    wall_loss_summary = {
+        "model": "fixed-2d-penetration-v1",
+        "wall_count": len(environment.walls) if has_walls else 0,
+        "direct": {"affected_frames": direct_frames, "max_loss_db": max_direct_loss},
+        "reflected": [
+            {"panel": panel["name"], "affected_frames": reflected_frames[i],
+             "max_loss_db": max_reflected_loss[i]}
+            for i, panel in enumerate(panels)
+        ],
+    }
     if cfg["channelModel"] == "rician":
         warnings.append(
             f"Reduced Rician hop model: native LoS amplitude × sqrt(K/(K+1)) plus amplitude × "
@@ -408,7 +452,9 @@ def generate_csi_dataset(data, nodes, edges, settings, selection):
         "fingerprint": _table_fingerprint(raw_columns, rows),
         "dt_s": dt, "trajectory_count": cfg["trajectoryCount"], "raw_row_count": len(rows),
         "csi_scale": CSI_SCALE, "scale": CSI_SCALE, "wavelength_m": wavelength,
-        "native_engine": "simris-los", "model": "native-simris-los-temporal-v1",
+        "native_engine": "simris-los",
+        "model": ("native-simris-los-temporal-v2-wall" if has_walls else "native-simris-los-temporal-v1"),
+        "wall_loss": wall_loss_summary,
         "trajectory_info": trajectory_info, "lidar": lidar_cfg,
         "max_doppler_bound_hz": max_bound,
         **radio, "warnings": warnings,
@@ -429,6 +475,7 @@ def generate_csi_dataset(data, nodes, edges, settings, selection):
         "fingerprint": wp["fingerprint"], "raw_fingerprint": provenance["fingerprint"],
         "scene_fingerprint": provenance["scene_fingerprint"], "csi_scale": CSI_SCALE,
         "native_engine": "simris-los", "channel_model": cfg["channelModel"],
+        "wall_loss": wall_loss_summary,
         "max_doppler_hz": radio["max_doppler_hz"], "max_doppler_bound_hz": max_bound,
         "seed": cfg["seed"], "elapsed_seconds": perf_counter() - start,
         "warnings": wp.get("warnings", warnings),

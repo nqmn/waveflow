@@ -29,6 +29,12 @@ RF, sensor, ML and control ports are distinct. Invalid connections are rejected.
 
 Choose **Indoor RIS** and click **Connect**. View the computed link metrics and phase states. LightRIS and SimRIS are available; metrics report which engine actually ran.
 
+For configured wall attenuation use **LightRIS**. Connect and LightRIS-backed
+linear, coarse-fine and hierarchical Sweep report the 2D losses for AP→RIS,
+RIS→UE and their sum. Direct instead checks AP→UE. Ordinary SimRIS Connect
+does not use explicit canvas wall loss; the separate temporal CSI builder
+described below does.
+
 ![Quantized RIS phase states](studio/02-phase.jpg)
 
 Open **Environment 2D** to position physical nodes (metres). Open **Scene 3D** to orbit the same geometry. Moving schematic blocks does not change their physical coordinates. A dashed line represents the last computed link, not a full-wave field solution.
@@ -285,7 +291,7 @@ Output pipeline.
 | Position | Fixed, seeded random, grid or linear trajectory over offsets relative to the UE or chosen Human marker. |
 | Human | Receiver is co-located with the sampled human position. This is an idealized independent position input, not human detection, LiDAR data or body blockage. |
 | Frequency / TX power | Fixed in the scene or a deterministic linear sweep over samples. |
-| Walls | Fixed or translated together; LightRIS applies two-hop intersected-wall attenuation through its native extra-path-loss option. SimRIS does not consume this explicit wall-loss option. |
+| Walls | Fixed or translated together; LightRIS applies two-hop intersected-wall attenuation once in the native link budget. SimRIS Connect does not consume this explicit wall-loss model. |
 | Engine | Native LightRIS or SimRIS connect, using a reproducible channel seed per sample; actual engine and fallback are recorded. |
 
 ![Dataset with scene provenance](studio/canvas-dataset/02-scene-dataset.jpg)
@@ -358,7 +364,8 @@ receiver trajectories.
    example uses a small fixed installation and multiple reproducible
    trajectories. Optionally use two parallel RIS candidates, grouped
    channel sounding, or a moving Human marker with idealized LiDAR. The adapter requires
-   fixed power/frequency and does not model explicit RF wall losses.
+   fixed power, frequency and walls. Add a **Wall** on the canvas and set its
+   attenuation in dB; the moving UE can enter or leave the wall shadow.
 3. Generate the dataset. The raw CSI frames and causal lag windows are
    separate exports. The real and imaginary components use a declared,
    fixed factor of 1e6.
@@ -416,8 +423,15 @@ already-windowed export; JSON preserves provenance.
 The time-varying adapter reuses the native deterministic SimRIS LOS
 channel matrices and array/path-gain conventions. Distance-dependent
 phase evolution and a persistent, reduced Rician spatial-fading model
-provide a causal time series. Explicit walls, body scattering and canvas
-RIS normal/FOV are not modeled; native scenario orientation is used.
+provide a causal time series. At each frame the adapter applies the same
+2D ray/segment intersection rule as LightRIS. It scales complex amplitude
+by `10^(-loss_dB/20)` independently for AP→UE and AP→RIS→UE before summing the
+paths. The raw and prepared dataset provenance records the maximum applied
+loss and affected frame count by path; no wall-oracle columns become ML
+inputs. This models only penetration loss, not reflections, diffraction,
+body scattering, wall height or material/frequency dependence. Wall-edge
+crossings can be abrupt; the smooth Doppler bound does not cover them.
+Canvas RIS normal/FOV is not modeled; native scenario orientation is used.
 It is not a complete 3GPP spatially
 consistent model, ray tracer or measured channel simulator. The grouped
 SISO phase policy controls an idealized contiguous subset of RIS elements

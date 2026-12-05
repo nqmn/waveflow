@@ -149,6 +149,12 @@ def test_canvas_reproducibility_and_cli_api_parity(client):
 
 def replay(client, p, row, candidate):
     q = deepcopy(p)
+    for wall in (n for n in q["nodes"] if n["type"] == "wall"):
+        x, y = wall["x"], wall["y"]
+        dx, dy = row.get("wall_dx", 0), row.get("wall_dy", 0)
+        params = wall["params"]
+        params.update(endX=params.get("endX", x + 2) + dx, endY=params.get("endY", y) + dy)
+        wall.update(x=x + dx, y=y + dy)
     find(q, "ue").update(x=row["ue_x"], y=row["ue_y"], z=row["ue_z"])
     find(q, "ap")["params"].update(powerDbm=row["tx_power_dbm"], freqGHz=row["frequency_ghz"])
     for ris in (n for n in q["nodes"] if n["type"] == "ris"):
@@ -267,8 +273,8 @@ def test_canvas_human_trajectory_and_rf_wall_sweeps(client):
     for row in r:
         result = replay(client, p, row, candidate)
         assert row["beam_azimuth_deg"] == pytest.approx(result["beam_angle"])
-        assert row["ris1_power_dbm"] == pytest.approx(result["pwr_dBm"] - row["ris1_wall_loss_db"])
-        assert row["ris1_snr_db"] == pytest.approx(result["snr_dB"] - row["ris1_wall_loss_db"])
+        assert row["ris1_power_dbm"] == pytest.approx(result["pwr_dBm"])
+        assert row["ris1_snr_db"] == pytest.approx(result["snr_dB"])
 
 
 @pytest.mark.parametrize("engine", ["lightris", "simris"])
@@ -285,8 +291,14 @@ def test_canvas_wall_models_are_honest_and_reproducible(client, engine):
     assert [row["ris1_wall_loss_db"] for row in r] == expected_loss
     for row, loss in zip(r, expected_loss):
         native = replay(client, p, row, candidate)
-        assert row["ris1_power_dbm"] == pytest.approx(native["pwr_dBm"] - loss)
-        assert row["ris1_snr_db"] == pytest.approx(native["snr_dB"] - loss)
+        assert row["ris1_power_dbm"] == pytest.approx(native["pwr_dBm"])
+        assert row["ris1_snr_db"] == pytest.approx(native["snr_dB"])
+        assert native.get("wall_loss_dB", 0) == pytest.approx(loss)
+        clear_scene = deepcopy(p)
+        clear_scene["nodes"] = [n for n in clear_scene["nodes"] if n["type"] != "wall"]
+        clear = replay(client, clear_scene, row, candidate)
+        assert clear["pwr_dBm"] - native["pwr_dBm"] == pytest.approx(loss)
+        assert clear["snr_dB"] - native["snr_dB"] == pytest.approx(loss)
     if engine == "simris":
         assert any("wall" in warning.lower() and "simris" in warning.lower()
                    for warning in d["provenance"]["warnings"])

@@ -629,3 +629,58 @@ def test_group_phase_reference_matches_independent_exhaustive_oracle(client):
             expected_snr_db = 10 * np.log10(max(factor * truth[ix], np.finfo(float).tiny))
             name = "oracle_snr_db" if policy == "oracle" else policy + "_policy_snr_db"
             assert trace[name] == pytest.approx(expected_snr_db, abs=1e-9)
+
+
+@pytest.mark.parametrize("model", ["los", "rician"])
+def test_csi_attenuates_two_reflected_hops_and_direct_path_separately(client, model):
+    p = _project(samples=12, trajectoryCount=1, profile="groups", includeDirect=True,
+                 channelModel=model, positionJitterM=0, headingJitterDeg=0)
+    clear = _post(client, p, "dataset-generate")
+    p["nodes"].extend([
+        _node("Tx wall", "wall", (2, 1, 0), endX=2, endY=3, attenuationDb=8),
+        _node("Rx wall", "wall", (7, 5.5, 0), endX=7, endY=6.5, attenuationDb=12),
+        _node("Direct wall", "wall", (4, 4.5, 0), endX=4, endY=5.5, attenuationDb=6),
+    ])
+    blocked = _post(client, p, "dataset-generate")
+    assert blocked["raw_dataset"]["columns"] == clear["raw_dataset"]["columns"]
+    row_pairs = list(zip(_rows(clear["raw_dataset"]), _rows(blocked["raw_dataset"])))
+    for open_row, blocked_row in row_pairs:
+        for channel, db in [("g1", 20), ("g2", 20), ("direct", 6)]:
+            before = _coefficient(open_row, "csi_" + channel)
+            assert abs(before) > 0
+            assert _coefficient(blocked_row, "csi_" + channel) == pytest.approx(
+                before * 10 ** (-db / 20), rel=1e-11, abs=1e-13)
+    assert blocked["result"]["wall_loss"]["direct"] == {"affected_frames": 12, "max_loss_db": 6}
+    assert blocked["result"]["wall_loss"]["reflected"] == [
+        {"panel": "RIS1", "affected_frames": 12, "max_loss_db": 20}]
+    # Effective candidate CSI must combine already attenuated complex terms.
+    _config(p, "GEN")["profile"] = "effective"
+    effective = _post(client, p, "dataset-generate")["raw_dataset"]
+    for e, (_, block) in zip(_rows(effective), row_pairs):
+        expected = sum(_coefficient(block, "csi_" + ch) for ch in ("g1", "g2", "direct"))
+        assert _coefficient(e, "csi_ris1") == pytest.approx(expected, rel=1e-11, abs=1e-13)
+
+
+def test_csi_tracks_ue_entering_and_leaving_a_wall_shadow(client):
+    p = _project(samples=40, trajectoryCount=1, profile="effective", includeDirect=False,
+                 channelModel="los", headingDeg=90, positionJitterM=0, headingJitterDeg=0)
+    clear = _post(client, p, "dataset-generate")
+    p["nodes"].append(_node("Finite wall", "wall", (7, 6.0121, 0),
+                            endX=7, endY=6.0379, attenuationDb=20))
+    blocked = _post(client, p, "dataset-generate")
+    affected = 0
+    for a, b in zip(_rows(clear["raw_dataset"]), _rows(blocked["raw_dataset"])):
+        # At x=7 the RIS→UE ray has progressed 2/3 of the distance in X.
+        intersection_y = 6.0 + (2 / 3) * a["time_s"]
+        shadow = 6.0121 < intersection_y < 6.0379
+        affected += int(shadow)
+        before = _coefficient(a, "csi_ris1")
+        assert abs(before) > 0
+        assert _coefficient(b, "csi_ris1") == pytest.approx(
+            before * (.1 if shadow else 1.), rel=1e-11, abs=1e-13)
+    assert 0 < affected < 40
+    assert blocked["result"]["wall_loss"]["reflected"][0] == {
+        "panel": "RIS1", "affected_frames": affected, "max_loss_db": 20
+    }
+    assert blocked["result"]["wall_loss"]["direct"]["affected_frames"] == 0
+    assert blocked["result"]["raw_fingerprint"] != clear["result"]["raw_fingerprint"]

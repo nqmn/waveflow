@@ -256,6 +256,8 @@ native SimRIS LOS amplitudes and steering vectors and adds physical range
 phase and optional persistent per-hop plane-wave Rician residuals. Use
 [the Studio guide](STUDIO.md#11-csi-forecasting-from-canvas) to build your
 own CSI dataset from a canvas or prepare an imported raw time series.
+These five baseline scenes do not include walls. A custom canvas can add
+fixed 2D wall penetration loss independently to direct and reflected paths.
 
 | Template | Window rows | Held-out rows | ML NMSE (dB) | Persistence NMSE (dB) |
 | --- | ---: | ---: | ---: | ---: |
