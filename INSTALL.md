@@ -49,7 +49,7 @@ Install additional capabilities as needed:
 | Plots | `pip install -e ".[plot]"` | `plot` command, charts (Matplotlib) |
 | ML predictors | `pip install -e ".[ml]"` | ML beam angle predictors (scikit-learn + PyTorch) |
 | Vision | `pip install -e ".[vision]"` | ArUco / HOG sweep modes (OpenCV) |
-| Web interface | `pip install -e ".[web]"` | `waveflow --web` (Flask + Waitress) |
+| Web interface | `pip install -e ".[web]"` | `waveflow web` (Flask, Waitress, scikit-rf and bundled Studio frontend) |
 | Optimization | `pip install -e ".[optimization]"` | Phase optimization (CVXPY + SCS) |
 | Development | `pip install -e ".[dev]"` | pytest, black, flake8, mypy, matplotlib |
 | Everything | `pip install -e ".[all]"` | All of the above |
@@ -59,6 +59,33 @@ Most users only need core + terminal:
 ```bash
 pip install -e ".[terminal]"
 ```
+
+## WaveFlow Studio GUI
+
+From the v2.1 source checkout, install the optional web dependencies:
+
+```bash
+pip install -e ".[web]"
+waveflow web
+```
+
+Then open `http://127.0.0.1:5000/studio/`. The old `waveflow --web` launcher continues to work, and the legacy web page is at `http://127.0.0.1:5000/`.
+
+```bash
+waveflow web --port 8080
+```
+
+Studio is intended for local, trusted research use (the server binds to loopback by default). Do not expose it publicly without an appropriate authentication and deployment layer.
+
+Bundled production assets are included so Node.js is not required to run Studio. For frontend development, use:
+
+```bash
+cd studio
+npm ci
+npm run build
+```
+
+See **[Studio user guide](docs/STUDIO.md)** for an illustrated walkthrough and the supported console command subset.
 
 ## Verify the Installation
 
@@ -71,7 +98,7 @@ waveflow --help
 
 ```
 usage: waveflow [-h] [--web] [--cli] [--terminal] ...
-Waveflow v2.0 Advanced Wireless and RIS Simulator
+Waveflow v2.1 Advanced Wireless and RIS Simulator
 ```
 
 ```bash

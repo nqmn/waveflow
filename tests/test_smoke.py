@@ -62,7 +62,7 @@ def test_module_help_from_outside_repo():
         text=True,
     )
 
-    assert "Waveflow v2.0 Advanced Wireless and RIS Simulator" in result.stdout
+    assert "Waveflow v2.1 Advanced Wireless and RIS Simulator" in result.stdout
 
 
 def test_legacy_module_help_from_outside_repo():
@@ -74,7 +74,7 @@ def test_legacy_module_help_from_outside_repo():
         text=True,
     )
 
-    assert "Waveflow v2.0 Advanced Wireless and RIS Simulator" in result.stdout
+    assert "Waveflow v2.1 Advanced Wireless and RIS Simulator" in result.stdout
 
 
 def test_console_help_from_outside_repo():
@@ -816,3 +816,14 @@ def test_typer_rich_sweep_invalid_nodes_fails_before_live_ui():
     assert "Sweep failed:" in result.stdout
     assert "Invalid node name in sweep: ap, ris, ue" in result.stdout
     assert "Live Sweep" not in result.stdout
+
+
+def test_studio_web_alias_keeps_legacy_launcher(monkeypatch):
+    """Both web launchers use the same optional server and preserve host/port."""
+    from risnet import __main__ as entry
+
+    runs = []
+    monkeypatch.setattr(entry, "_run_web", lambda net, controller, **kw: runs.append(kw))
+    assert entry.main(["web", "--host", "127.0.0.1", "--port", "8080"]) == 0
+    assert entry.main(["--web", "--host", "127.0.0.1", "--port", "8080"]) == 0
+    assert runs == [{"host": "127.0.0.1", "port": 8080}] * 2

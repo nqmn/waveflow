@@ -18,6 +18,7 @@ EXTRAS_REQUIRE = {
     "web": [
         "flask",
         "waitress",
+        "scikit-rf",
     ],
     "vision": [
         "opencv-python",
@@ -52,7 +53,7 @@ EXTRAS_REQUIRE["all"] = sorted(
 
 setup(
     name="waveflow",
-    version="2.0.4",
+    version="2.1.0",
     description="Waveflow: wireless propagation, waveform, and RIS-assisted network simulator",
     install_requires=BASE_REQUIRES,
     extras_require=EXTRAS_REQUIRE,

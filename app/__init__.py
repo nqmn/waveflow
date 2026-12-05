@@ -27,5 +27,7 @@ def create_app(net=None, controller=None, state_manager=None):
 
     app.register_blueprint(api_bp.bp)
     app.register_blueprint(web_bp.bp)
+    from app.studio import bp as studio_bp
+    app.register_blueprint(studio_bp)
 
     return app

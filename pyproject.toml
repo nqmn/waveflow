@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "waveflow-sim"
-version = "2.0.4"
+version = "2.1.0"
 description = "Waveflow: RIS-assisted wireless network simulator with beam sweeping, OFDM waveform simulation, and ML-guided beam optimization"
 readme = "README.md"
 requires-python = ">=3.7"
@@ -38,6 +38,7 @@ dependencies = [
 web = [
     "flask",
     "waitress",
+    "scikit-rf",
 ]
 vision = [
     "opencv-python",
@@ -68,6 +69,7 @@ dev = [
 all = [
     "flask",
     "waitress",
+    "scikit-rf",
     "opencv-python",
     "cvxpy",
     "scs",
@@ -111,6 +113,7 @@ exclude = [
 ]
 
 [tool.setuptools.package-data]
+app = ["static/*.js", "static/studio/*", "static/studio/assets/*"]
 risnet = ["py.typed"]
 waveflow = ["py.typed"]
 

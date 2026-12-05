@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Generated Vite bundles: retain upstream shader text as built.
+app/static/studio/assets/* -whitespace linguist-generated=true

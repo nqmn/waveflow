@@ -24,7 +24,8 @@ def _run_web(net, controller, host="127.0.0.1", port=5000):
     app = create_app(net_safe, controller_safe, state_mgr)
 
     print("Using Waitress WSGI server (production-ready)")
-    print(f"Server running on http://{host}:{port}")
+    print(f"WaveFlow Studio: http://{host}:{port}/studio/")
+    print(f"Legacy web interface: http://{host}:{port}/")
     print("Press Ctrl+C to quit")
 
     waitress_serve(app, host=host, port=port, threads=4)
@@ -35,13 +36,16 @@ def main(argv=None):
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     if raw_argv and raw_argv[0] == "ui":
         return _run_terminal(raw_argv[1:])
+    if raw_argv and raw_argv[0] == "web":
+        raw_argv = ["--web", *raw_argv[1:]]
 
     parser = argparse.ArgumentParser(
-        description="Waveflow v2.0 Advanced Wireless and RIS Simulator",
+        description="Waveflow v2.1 Advanced Wireless and RIS Simulator",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  waveflow --web                          # Run web interface
+  waveflow web                            # Run WaveFlow Studio (browser GUI)
+  waveflow --web                          # Backward-compatible web launcher
   waveflow --cli                          # Run CLI interface (default)
   waveflow --terminal status              # Run modern Typer/Rich terminal status
   waveflow ui demo-connect                # Run modern Typer/Rich demo link
@@ -77,13 +81,13 @@ Examples:
 
     if args.web:
         print("\n" + "=" * 70)
-        print("Waveflow v2.0 - Web Interface")
+        print("Waveflow v2.1 - Web Interface")
         print("=" * 70 + "\n")
         _run_web(net, controller, host=args.host, port=args.port)
         return 0
 
     print("\n" + "=" * 70)
-    print("Waveflow v2.0 - CLI Interface")
+    print("Waveflow v2.1 - CLI Interface")
     print("=" * 70 + "\n")
 
     from cli.main_shell import RISNetCLI

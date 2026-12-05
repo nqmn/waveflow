@@ -2881,3 +2881,37 @@ Change budget: [files 2] [functions: none] [interfaces: planning/documentation o
 - Assumptions invalidated: None.
 - Known debt (acknowledged):
 - Limitations: This is roadmap clarification only; code integration, capability checks, and fallback diagnostics still need implementation.
+
+## Task: WaveFlow Studio v2.1.0 — browser CAD, RF analysis and integrated terminal
+Mode: Standard
+Risk: Medium
+Confidence: Guarded (new independent UI/API; runtime verification required)
+Operational risk: Contained / Trivial
+Affected: studio frontend, additive Studio Flask blueprint, web launch/packaging, documentation and focused tests.
+Consumers: WaveFlow web users; existing legacy CLI and Python clients remain unchanged.
+Rollback plan: revert the feature-branch commit(s); the existing web UI remains accessible at / and the core simulation engine is not modified.
+Change budget: Studio source/build output, app blueprint registration/routes, CLI alias, optional web dependencies, user documentation with screenshots, tests and task records.
+
+### Scope
+- Add a modern, original React/TypeScript visual editor using React Flow, inspired by RFChain, GNU Radio Companion, SystemVue and Sionna.
+- Reuse Python scenario execution, pathfinding, phase and waveform services; attach real backend results without duplicating RF math in the browser.
+- Integrate scikit-rf for supported cascade analysis; clearly distinguish unsupported future sensor and ML execution from functional controls.
+- Add bottom WaveFlow command console (explicit user request); use bounded structured commands, never an OS shell.
+- Preserve legacy CLI, APIs and web page. Provide optional bundled web assets and a new canonical web launcher.
+- Document every implemented GUI workflow with actual browser screenshots and reproducible verification.
+
+### Steps
+- [x] Inspect repository and choose isolated, additive Studio architecture
+- [x] Implement Studio workspace and API
+- [x] Verify API, UI interactions, terminal, build and legacy regressions
+- [x] Capture real browser screenshots and document installation/workflows/limitations
+- [x] Prepare verified feature-branch changes for commit and publication
+
+[A: Scope is the v2.1 GUI foundation; full LiDAR generation and model training/inference integration remain subsequent phases.]
+
+### Review
+- 523 pytest tests passed (including 14 Studio API tests and CLI launcher regression).
+- TypeScript/Vite production build passed; clean wheel contains all current Studio assets.
+- Real Chromium smoke passed: 13 screenshots, backend simulation/terminal requests, inspector editing, undo/redo, wire insertion with 3 dB gain change, project export/import, theme and dock controls.
+- Sensor/ML components are design-only. Geometry is not full-wave simulation. OFDM instruments display TX samples; ideal matched RF cascade is not frequency-selective.
+- Branch target only: `feat/waveflow-studio-v2.1`; no merge to main, tags or package publishing.

@@ -1,4 +1,4 @@
-# Waveflow v2.0
+# WaveFlow v2.1
 
 [![PyPI version](https://img.shields.io/pypi/v/waveflow-sim)](https://pypi.org/project/waveflow-sim)
 [![Python](https://img.shields.io/pypi/pyversions/waveflow-sim)](https://pypi.org/project/waveflow-sim)
@@ -25,6 +25,19 @@ pip install -e .
 waveflow
 ```
 
+### WaveFlow Studio (experimental CAD workspace)
+
+```bash
+pip install -e ".[web]"
+waveflow web
+```
+
+Open **http://127.0.0.1:5000/studio/** in your browser. The original GUI is still available at `/`, and the original `waveflow` and `waveflow ui` commands remain available.
+
+Studio combines a node-based schematic editor, physical environment, RF simulation, result inspection and a bottom WaveFlow terminal. It uses the existing Python simulation engine, not a JavaScript approximation.
+
+**[Studio user guide with screenshots](docs/STUDIO.md)** · **[INSTALL.md](INSTALL.md)**
+
 Full installation options: **[INSTALL.md](INSTALL.md)**  
 Step-by-step tutorials: **[TUTORIAL.md](TUTORIAL.md)**
 
@@ -40,8 +53,8 @@ Step-by-step tutorials: **[TUTORIAL.md](TUTORIAL.md)**
 | **Feedback** | Closed-loop UE→AP SNR feedback with adaptive beam tracking |
 | **ML** | Random Forest, XGBoost, SVR, KNN, LGBM, MLP beam angle predictors; trainable from generated datasets |
 | **Streaming** | Per-chunk BER, SER, throughput, and Shannon capacity over active RIS links |
-| **Interface** | Interactive CLI, Typer/Rich terminal UI (`waveflow ui`), Python API, headless scenario runner |
-| **Validation** | 14-section physics validation suite, 66 physics checks; 504 pytest checks across full suite |
+| **Interface** | Interactive CLI, Typer/Rich terminal UI (`waveflow ui`), optional Studio GUI (`waveflow web`), Python API, headless scenario runner |
+| **Validation** | 14-section physics validation suite, 66 physics checks; 523 pytest checks across full suite |
 | **MATLAB** | Optional bridge for far-field beam pattern plots and phase visualisation |
 
 ## Channel Engines
