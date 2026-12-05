@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "name": "CLI parity lightris",
+  "nodes": [
+    {
+      "id": "AP1",
+      "name": "AP1",
+      "type": "ap",
+      "x": 0,
+      "y": 2,
+      "z": 0,
+      "params": {
+        "freqGHz": 5.8,
+        "powerDbm": 20,
+        "bandwidthMHz": 20,
+        "antennaGainDb": 3,
+        "noiseFigureDb": 6
+      }
+    },
+    {
+      "id": "RIS1",
+      "name": "RIS1",
+      "type": "ris",
+      "x": 5,
+      "y": 2,
+      "z": 0,
+      "params": {
+        "freqGHz": 5.8,
+        "arraySize": 8,
+        "bits": 2,
+        "maxAngle": 90,
+        "normalAngle": 0
+      }
+    },
+    {
+      "id": "UE1",
+      "name": "UE1",
+      "type": "ue",
+      "x": 8,
+      "y": 8,
+      "z": 0,
+      "params": {
+        "antennaGainDb": 3,
+        "noiseFigureDb": 6
+      }
+    }
+  ],
+  "edges": [],
+  "settings": {
+    "engine": "lightris",
+    "seed": 42,
+    "beamAngle": 40,
+    "environment": "indoor",
+    "scenario": 1
+  },
+  "selection": {
+    "ap": "AP1",
+    "ris": "RIS1",
+    "ue": "UE1"
+  }
+}

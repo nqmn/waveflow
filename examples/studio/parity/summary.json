@@ -1,0 +1,32 @@
+{
+  "scope": "software parity only; no RF hardware",
+  "seed": 42,
+  "absolute_tolerance_dB_dBm_deg": 1e-08,
+  "cases": [
+    {
+      "engine": "lightris",
+      "engine_match_no_fallback": true,
+      "metrics": {
+        "snr_dB": {
+          "studio": 28.640903451941767,
+          "cli": 28.640903451941767,
+          "abs_delta": 0.0,
+          "pass": true
+        },
+        "pwr_dBm": {
+          "studio": -60.24660963216314,
+          "cli": -60.24660963216314,
+          "abs_delta": 0.0,
+          "pass": true
+        },
+        "beam_angle": {
+          "studio": 40.0,
+          "cli": 40.0,
+          "abs_delta": 0.0,
+          "pass": true
+        }
+      },
+      "pass": true
+    }
+  ]
+}

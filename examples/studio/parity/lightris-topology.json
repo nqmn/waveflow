@@ -1,0 +1,43 @@
+{
+  "nodes": [
+    {
+      "name": "AP1",
+      "type": "AccessPoint",
+      "pos": [
+        0,
+        2,
+        0
+      ],
+      "freq": 5800000000.0,
+      "power_dBm": 20,
+      "bandwidth_MHz": 20,
+      "antenna_gain_dBi": 3,
+      "noise_figure_dB": 6
+    },
+    {
+      "name": "RIS1",
+      "type": "RIS",
+      "pos": [
+        5,
+        2,
+        0
+      ],
+      "freq": 5800000000.0,
+      "N": 8,
+      "bits": 2,
+      "max_angle_deg": 90,
+      "normal_angle_deg": 0
+    },
+    {
+      "name": "UE1",
+      "type": "UE",
+      "pos": [
+        8,
+        8,
+        0
+      ],
+      "antenna_gain_dBi": 3,
+      "noise_figure_dB": 6
+    }
+  ]
+}
