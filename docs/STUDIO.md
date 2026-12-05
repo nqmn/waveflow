@@ -167,6 +167,10 @@ Design references: [RFChain](https://github.com/Muhammad-Yunus/RFChain), [React 
 
 ## 9. Generate RF datasets and train ML
 
+Use **Canvas Dataset + ML** for a dataset derived from the current RF
+scene (see section 10), or **Dataset Generator + ML** for independent
+CLI-builder sampling.
+
 Choose **Dataset Generator + ML** from the presets (or drag a Dataset
 Generator from Sensor & AI). Wire its Rows port to Preprocessing, then
 ML Predictor and Prediction Output.
@@ -223,7 +227,7 @@ number of distinct feasible bin combinations (default 507 before angular
 filtering; change the bins or reduce sample count if needed); SimRIS up to
 200 rows, 16×16 elements, scan step 5–30°. The SimRIS native probe calibration
 uses a fixed RF budget (20 dBm, 3+3 dBi gains, 20 MHz, 6 dB NF); its 0.5 dB
-near-maximum tie-break uses geometric aim. All modes use the actual Python
+near-maximum tie-break uses geometric aim. The four independent CLI-builder modes use the actual Python
 CLI builder functions, with bounded settings and their original columns.
 
 Reproducibility: the JSON table and saved project record the effective
@@ -242,4 +246,99 @@ dynamic modes. Static mode has no probe SNR columns. A held-out row split or
 separate seed does not prove independent physical-scene or hardware
 generalization. General parameter sweeps over arbitrary RF graphs,
 measurement capture and live sensor generation remain separate future
-components.
+components. Canvas-based scenario sampling is described below.
+
+## 10. Generate a dataset from the canvas
+
+Choose **Canvas Dataset + ML**. The example contains two parallel RIS
+paths and a Dataset Generator → Preprocessing → ML Predictor → Prediction
+Output pipeline.
+
+![Canvas dataset preset and generator setup](studio/canvas-dataset/01-canvas-generator.jpg)
+
+1. Wire AP → RIS → UE using RF ports. For multiple endpoints, choose
+   the AP/UE in the link selection. Select one wired RIS or all parallel
+   candidates in the generator's **RIS paths** control.
+2. Use **Environment 2D** or the physical X/Y/Z inspector to edit
+   positions in metres. Schematic drag-and-drop layout alone does not
+   change the RF calculation. Set AP power/frequency, RIS size/phase bits
+   and the channel engine normally.
+3. Select the Dataset Generator, use **Canvas scenario**, and configure
+   sample count, random seed, position sampling and offset limits. Optional
+   frequency/power sweeps and wall translation are available. Click
+   **Generate dataset** or type `dataset-generate` in the Studio terminal.
+4. Inspect **Dataset** for the labels, candidate mapping, actual
+   engines, assumptions, scene snapshot and full-precision table. Click
+   **Use suggested features**, then **Train model**. Use a new seed or
+   a separate scene for a more meaningful evaluation; keep the features
+   and candidate ordering compatible with the frozen model.
+5. Export CSV for a separate ML workflow, or JSON to retain all
+   provenance. Save the project to retain the dataset and frozen model.
+
+![Physical RF environment](studio/canvas-dataset/07-physical-environment.jpg)
+
+### What varies?
+
+| Setting | Behaviour |
+| --- | --- |
+| AP and candidate RIS panels | Fixed physical coordinates and configured RF properties; only wired AP → RIS → UE paths are evaluated. |
+| Position | Fixed, seeded random, grid or linear trajectory over offsets relative to the UE or chosen Human marker. |
+| Human | Receiver is co-located with the sampled human position. This is an idealized independent position input, not human detection, LiDAR data or body blockage. |
+| Frequency / TX power | Fixed in the scene or a deterministic linear sweep over samples. |
+| Walls | Fixed or translated together; LightRIS applies two-hop intersected-wall attenuation through its native extra-path-loss option. SimRIS does not consume this explicit wall-loss option. |
+| Engine | Native LightRIS or SimRIS connect, using a reproducible channel seed per sample; actual engine and fallback are recorded. |
+
+![Dataset with scene provenance](studio/canvas-dataset/02-scene-dataset.jpg)
+
+![Physical positions saved in the dataset snapshot](studio/canvas-dataset/08-scene-snapshot.jpg)
+
+For a human trajectory, add a **Human target**, select its physical
+position, and choose **Human marker** and **Trajectory** in the generator.
+This does not require or simulate a LiDAR point cloud.
+
+![Human marker sampling configuration](studio/canvas-dataset/09-human-trajectory.jpg)
+
+Limits: up to four candidates, 200 samples / 600 link evaluations
+for LightRIS or 60 samples / 180 link evaluations for SimRIS.
+The four original CLI builders retain their existing limits. The preset
+uses 100 samples and seed 42: both panels are evaluated (200 LightRIS
+links), producing a 100 × 35 table with class counts 54 / 46.
+
+### Labels and ML
+
+- **One RIS:** `beam_azimuth_deg`, the applied automatic geometry beam
+  direction in degrees (regression).
+- **Parallel RIS:** `best_ris_index`, the zero-based ID of the candidate
+  with highest simulated SNR (classification). The JSON records the
+  index-to-panel mapping. This is independent-link selection, **not**
+  coherent multi-panel beamforming or fixed-panel beam-codebook optimization.
+- Inspect per-panel SNR, received power, applied beam, actual engine
+  (0 = LightRIS, 1 = SimRIS), fallback flag and wall loss (dB). Suggested ML inputs are pre-decision position
+  and scenario parameters, not those post-decision outputs.
+
+![Inspect observed target distribution](studio/canvas-dataset/03-target-distribution.jpg)
+
+![Train a classifier on the generated scene](studio/canvas-dataset/04-canvas-ml-training.jpg)
+
+![Reload generated CSV in a standalone ML workflow](studio/canvas-dataset/05-csv-reloaded.jpg)
+
+![Train an azimuth regressor with one RIS](studio/canvas-dataset/06-single-panel-regression.jpg)
+
+**Reproducibility:** the exported JSON stores the scene, generation
+parameters and fingerprints. Exporting CSV preserves numeric values but
+not scene provenance. A generated table is a snapshot; changing a canvas
+node does not change the attached table until generation is run again.
+The samples use actual native simulation; the model may automatically
+reorient a RIS normal; SimRIS uses its native stochastic assumptions
+(including its default direct-path term) and does not apply explicit wall
+loss. Sweeps are synchronized linear schedules, not a Cartesian product.
+Treat labels as synthetic supervision, not RF measurements. Known-position
+ML requires independent position sensing; row holdout in one scene is not
+out-of-scene or hardware validation. No live LiDAR or arbitrary RF graph
+execution is provided by this mode.
+
+Browser verification and screenshot reproduction:
+
+```bash
+python tools/studio_canvas_dataset_smoke.py --screenshots
+```

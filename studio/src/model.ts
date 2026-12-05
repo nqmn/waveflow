@@ -17,7 +17,7 @@ export interface PredictorArtifact extends Record<string,unknown> {
 export interface MLDataset extends Record<string,unknown> {schema:'waveflow-ml-v1';columns:string[];rows:(number|string)[][];source_kind?:string}
 export const isMLDataset=(dataset?:Record<string,unknown>):dataset is MLDataset=>dataset?.schema==='waveflow-ml-v1';
 export function datasetSourceLabel(dataset:MLDataset):string{
- return dataset.source_kind==='generated-rf'?'Generated RF simulation':dataset.source_kind==='synthetic-demo'?'Synthetic example':'Local dataset';
+ return dataset.source_kind==='generated-rf'?(datasetProvenance(dataset).mode==='canvas'?'Generated canvas RF simulation':'Generated RF simulation'):dataset.source_kind==='synthetic-demo'?'Synthetic example':'Local dataset';
 }
 export function datasetProvenance(dataset?:MLDataset):Record<string,unknown>{
  const p=dataset?.provenance;return p&&typeof p==='object'&&!Array.isArray(p)?p as Record<string,unknown>:{};
@@ -28,7 +28,15 @@ export function exportDatasetCSV(dataset:MLDataset):string{
  const cell=(v:number|string)=>{const s=typeof v==='string'&&/^[=+\-@\t\r]/.test(v)?"'"+v:String(v);return '"'+s.replaceAll('"','""')+'"';};
  return [dataset.columns,...dataset.rows].map(row=>row.map(cell).join(',')).join('\n')+'\n';
 }
-export const DATASET_MODES=['ris-aware','stratified','static','simris'] as const;
+export const DATASET_MODES=['canvas','ris-aware','stratified','static','simris'] as const;
+export const CANVAS_DATASET_DEFAULTS:Params={
+ panelMode:'selected',targetSource:'ue',humanName:'',sampling:'random',
+ offsetXMin:-3,offsetXMax:3,offsetYMin:-3,offsetYMax:3,offsetZMin:0,offsetZMax:0,
+ powerMode:'fixed',txPowerMin:10,txPowerMax:20,
+ frequencyMode:'fixed',frequencyMin:5.8,frequencyMax:5.8,
+ wallMotion:'fixed',wallOffsetXMin:-1,wallOffsetXMax:1,wallOffsetYMin:-1,wallOffsetYMax:1,
+};
+export const CANVAS_DATASET_FEATURES=['ue_x','ue_y','ue_z','tx_power_dbm','frequency_ghz','wall_dx','wall_dy'] as const;
 export const DATASET_REGRESSION_FEATURES=['d_ap_ris','d_ris_ue','aoa_sin','aoa_cos'] as const;
 export const DATASET_REGRESSION_TARGET='best_angle';
 // A CSV cannot retain provenance, but an unmodified native column schema
@@ -41,6 +49,22 @@ export function suggestedBeamFeatures(dataset?:MLDataset):string[]|undefined{
  if(probes.every(c=>dataset.columns.includes(c)))return probes;
  if(['spec_sin','spec_cos','align_cos','align_sin'].every(c=>dataset.columns.includes(c)))return ['d_ris_ue'];
  return [...DATASET_REGRESSION_FEATURES];
+}
+
+export interface DatasetSuggestion {features:string[];target:string;task:MLTask;canvas:boolean}
+export function suggestedDatasetConfig(dataset?:MLDataset):DatasetSuggestion|undefined{
+ if(!dataset)return undefined;
+ const cols=dataset.columns,provenance=datasetProvenance(dataset);
+ // Recognise the native canvas column signature after CSV reload, when
+ // provenance is no longer available. Do not recommend post-steering metrics.
+ if(['beam_azimuth_deg','best_ris_index','sample_index','channel_seed','ris1_engine','ris1_snr_db',...CANVAS_DATASET_FEATURES].every(c=>cols.includes(c))){
+  const declared=provenance.suggested_features;
+  const features=Array.isArray(declared)&&declared.length&&declared.every(c=>typeof c==='string'&&(CANVAS_DATASET_FEATURES as readonly string[]).includes(c)&&cols.includes(c))?declared as string[]:CANVAS_DATASET_FEATURES.filter(c=>cols.includes(c));
+  const classification=cols.includes('best_ris_index')&&cols.includes('ris2_snr_db');
+  return {features,target:classification?'best_ris_index':'beam_azimuth_deg',task:classification?'classification':'regression',canvas:true};
+ }
+ const features=suggestedBeamFeatures(dataset);
+ return features?.length?{features,target:DATASET_REGRESSION_TARGET,task:'regression',canvas:false}:undefined;
 }
 
 export const ML_ACTIONS=['ml-train','ml-predict','ml-beam-evaluate'] as const;
@@ -65,7 +89,7 @@ export const CATALOG:Entry[]=[
  {type:'camera',label:'Camera input',group:'Sensor & AI',initials:'CAM',description:'Planned RGB / depth sensor',params:{fps:30},ports:[output('sensor','Frames')],planned:true},
  {type:'radar',label:'Radar input',group:'Sensor & AI',initials:'RAD',description:'Ideal range / Doppler in ISAC reference',params:{range:30},ports:[output('sensor','Returns')]},
  {type:'data-input',label:'Dataset input (CSV)',group:'Sensor & AI',initials:'DATA',description:'Local tabular data for a predictor',params:{},ports:[output('sensor','Rows')]},
- {type:'dataset-generator',label:'Dataset Generator',group:'Sensor & AI',initials:'GEN',description:'Native geometry / SimRIS beam data',params:{mode:'ris-aware',samples:100,seed:42,distanceMin:5,distanceMax:7,maxDeflection:180,xMin:0,xMax:20,yMin:0,yMax:20,zMin:.5,zMax:3,binsX:13,binsY:13,binsZ:3,txPower:20,apGain:3,ueGain:3,bandwidthMHz:20,noiseFigure:6,frequencyGHz:5.8,risElements:16,phaseBits:2,scanStep:5,scenario:1,apX:8,apY:10,apZ:.5,risX:15,risY:10,risZ:0},ports:[output('sensor','Rows')]},
+ {type:'dataset-generator',label:'Dataset Generator',group:'Sensor & AI',initials:'GEN',description:'Canvas scenarios or native CLI beam data',params:{mode:'ris-aware',samples:100,seed:42,...CANVAS_DATASET_DEFAULTS,distanceMin:5,distanceMax:7,maxDeflection:180,xMin:0,xMax:20,yMin:0,yMax:20,zMin:.5,zMax:3,binsX:13,binsY:13,binsZ:3,txPower:20,apGain:3,ueGain:3,bandwidthMHz:20,noiseFigure:6,frequencyGHz:5.8,risElements:16,phaseBits:2,scanStep:5,scenario:1,apX:8,apY:10,apZ:.5,risX:15,risY:10,risZ:0},ports:[output('sensor','Rows')]},
  {type:'features',label:'Preprocessing',group:'Sensor & AI',initials:'FX',description:'Train-only scaling / reference features',params:{method:'standardize'},ports:[input('sensor','Sensor'),output('ml','Features')]},
  {type:'ml',label:'Reference ML inference',group:'Sensor & AI',initials:'ML',description:'Template-specific ML estimator',params:{model:'reference'},ports:[input('ml','Features'),output('control','Estimate')]},
  {type:'ml-predictor',label:'ML Predictor',group:'Sensor & AI',initials:'MLP',description:'Train or run a frozen tabular model',params:{algorithm:'decision-tree',task:'classification',features:'range_m,azimuth_deg',targets:'beam_index',groupColumn:'',testFraction:.25,seed:42},ports:[input('ml','Features'),output('control','Prediction')]},
@@ -79,7 +103,20 @@ export function makeLink(source:string,target:string,sourceHandle='rf-out',targe
 export const blank=():Project=>({version:1,name:'Untitled project',nodes:[],edges:[],settings:{...settings}});
 export function preset(key:string):Project{
  const p=blank();
- if(key==='dataset-generator'){
+ if(key==='canvas-dataset'){
+ p.name='Canvas scenario generation & ML';
+ p.nodes=[
+  {...createComponent('ap','AP1',1,5,25,90),z:1.5},{...createComponent('ris','RIS1',6,2,245,10),z:1.5},
+  {...createComponent('ris','RIS2',6,8,245,165),z:1.5},{...createComponent('ue','UE1',3,5,490,90),z:1.2},
+  createComponent('dataset-generator','GEN1',0,0,25,350,{mode:'canvas',panelMode:'parallel',offsetXMin:-1,offsetXMax:1}),
+  createComponent('features','FEAT1',0,0,250,350),
+  createComponent('ml-predictor','PRED1',0,0,475,350,{algorithm:'random-forest',task:'classification',features:CANVAS_DATASET_FEATURES.join(','),targets:'best_ris_index'}),
+  createComponent('prediction-output','OUT1',0,0,700,350)
+ ];
+ p.edges=[makeLink('AP1','RIS1'),makeLink('AP1','RIS2'),makeLink('RIS1','UE1'),makeLink('RIS2','UE1'),
+  makeLink('GEN1','FEAT1','sensor-out','sensor-in'),makeLink('FEAT1','PRED1','ml-out','ml-in'),makeLink('PRED1','OUT1','control-out','control-in')];
+ p.selection={ap:'AP1',ris:'RIS1',ue:'UE1'};
+ }else if(key==='dataset-generator'){
  p.name='RF dataset generation & ML';
  p.nodes=[createComponent('dataset-generator','GEN1',0,0,25,110),createComponent('features','FEAT1',0,0,250,110),createComponent('ml-predictor','PRED1',0,0,475,110,{algorithm:'random-forest',task:'regression',features:DATASET_REGRESSION_FEATURES.join(','),targets:DATASET_REGRESSION_TARGET}),createComponent('prediction-output','OUT1',0,0,700,110)];
  p.edges=[makeLink('GEN1','FEAT1','sensor-out','sensor-in'),makeLink('FEAT1','PRED1','ml-out','ml-in'),makeLink('PRED1','OUT1','control-out','control-in')];

@@ -3026,3 +3026,29 @@ Change budget: dedicated generator adapter, additive dispatcher and source valid
 - Six current GUI screenshots, build and wheel contents verified (native builders and 17 manifests included). Original GUI and ML browser smoke pass, all 17 reference browser outcomes retained (13 PASS, 2 research discrepancies, 2 DATA REQUIRED).
 - Limits: max 5,000 rows in geometry modes, stratified unique feasible-bin cap, SimRIS max 200 rows. Static unsigned vs dynamic signed relative beam labels; no automatic absolute azimuth or generic RF measurement capture. Generator config is independent of the live RF scene. General parameter sweeps and sensor adapters remain separate future components.
 - No changes to native CLI builders, main, releases, tags or merge state.
+
+## Task: Canvas-based Dataset Generator → ML Predictor
+Mode: Standard
+Risk: Medium
+Confidence: Stable
+Operational risk: Contained / Trivial
+Affected: Studio-only canvas generation adapter, existing Dataset Generator dispatch, GUI, predictor warnings, tests and docs.
+Consumers: Studio's existing dataset and ML APIs; independent builders and all reference templates unchanged.
+Rollback plan: Revert feature-branch commit; no main/release or shared RF core changes.
+Change budget: bounded scene sampling and native connect reuse, existing typed graph and dataset schema, dedicated browser and integration tests.
+[A: Human mode treats the marker as a co-located receiver position; this is a location-aware synthetic surrogate, not a LiDAR detector or human blockage model. Parallel RIS links are evaluated separately, not coherently combined.]
+
+### Steps
+- [x] Inspect native simulator, dataset/ML contracts and current feature branch.
+- [x] Implement bounded canvas sampling, topology selection and scene snapshot.
+- [x] Integrate GUI preset, controls, dataset viewer and generic ML suggestions.
+- [x] Verify native parity, reproducibility, ML import/export, browser screenshots and regressions.
+- [x] Prepare verified commit for feat/waveflow-studio-v2.1 only; verify remote tree/main during publication.
+
+### Review
+- 780 existing pytest tests and 41 new canvas integration tests passed; the final focused run (123 tests) passed. Existing pytest deprecation warnings remain.
+- Native parity for both engines, wired selection, reproducible sampling, exact RF power and LightRIS wall-loss effects, numeric CSV/JSON reload and ML inference; all four independent CLI modes retained.
+- Real-browser canvas workflow passes two-panel classification, 100 × 35 table (54/46), scene snapshot, CSV/model replay, project reload, one-panel regression, and human trajectory. Nine screenshots and production build.
+- All 17 reference browser smoke cases retain their expected results (13 PASS, 2 paper discrepancies, 2 DATA REQUIRED); original GUI and standalone predictor browser regression pass.
+- Canvas mode is bounded (4 panels, 200 LightRIS or 60 SimRIS rows; 600/180 link evaluations); position-aware surrogate only. Automatic geometry may adapt panel orientation; no coherent combining, codebook optimization, body blockage or LiDAR inference. SimRIS native direct path included, explicit wall loss omitted.
+- No shared RF core changes; feature branch only, no main/merge/tag/release.

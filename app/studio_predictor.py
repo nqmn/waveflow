@@ -531,7 +531,13 @@ def run_predictor(data):
     # Native CLI builder columns can expose the geometric target directly or
     # describe an already aligned link. Do not imply an independent RF predictor.
     dataset = data["dataset"]
-    if dataset.get("source_kind") == "generated-rf" or (
+    is_canvas = {"sample_index", "channel_seed", "best_ris_index", "beam_azimuth_deg", "best_snr_db"}.issubset(dataset["columns"])
+    if is_canvas:
+        warnings.append("Canvas dataset labels are simulated automatic-geometry outputs. Suggested position features assume independent position sensing, not a UE-blind RF predictor. Row holdout within one scene does not validate a new scene or hardware.")
+        diagnostics = {"best_ris_index", "beam_azimuth_deg", "best_snr_db", "sample_index", "channel_seed"}
+        if any(f in diagnostics or f.startswith("ris") and f.endswith(("_snr_db", "_power_dbm", "_applied_azimuth_deg", "_normal_deg", "_engine", "_fallback", "_wall_loss_db")) for f in cfg["features"]):
+            warnings.append("Selected canvas features include post-selection RF/beam diagnostics or generation IDs; these may leak labels or be unavailable at prediction time.")
+    elif dataset.get("source_kind") == "generated-rf" or (
         "best_angle" in dataset["columns"] and {"aoa_sin", "aod_sin"}.issubset(dataset["columns"])
     ):
         warnings.append("RF dataset builder best_angle represents local beam deflection, not absolute azimuth. Generated labels are simulated, not hardware measurements.")

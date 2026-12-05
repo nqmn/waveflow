@@ -42,7 +42,7 @@ lidar / tracking / ml-beam                         Synthetic sensor experiments
 paper / liu2024 / vordonis2025                     Published calculation replay
 nazar-channel / nazar-gnn                         LiDAR-RIS model and GNN
 deepsense / zakeri-kd / sigma-isac / jrdb-human    Sensor data and predictive experiments
-dataset-generate               Generate RF dataset from configured CLI builder
+dataset-generate               Generate RF dataset from canvas or CLI builder
 ml-train / ml-predict / ml-beam-evaluate          Wired standalone ML workflow
 This CLI does not execute OS commands, read arbitrary files, or modify the project."""
 
@@ -392,7 +392,7 @@ def _cascade(nodes, edges):
             "model": "matched 50-ohm ideal two-port models; Friis noise cascade"}
 
 
-def run_project(data):
+def run_project(data, *, _canvas_wall_loss=False):
     nodes, edges, settings, selection = _project(data)
     action = data.get("action")
     if not isinstance(action, str) or action not in {
@@ -401,6 +401,13 @@ def run_project(data):
     }:
         raise ValidationError("Unsupported Studio action")
     if action == "dataset-generate":
+        generators = [node for node in nodes if node["type"] == "dataset-generator"]
+        if len(generators) == 1 and generators[0]["params"].get("mode") == "canvas":
+            from app.studio_canvas_dataset import generate_canvas_dataset
+            return generate_canvas_dataset(
+                data, nodes, edges, settings, selection,
+                lambda project: run_project(project, _canvas_wall_loss=True),
+            )
         from app.studio_dataset import generate_dataset
         return generate_dataset(data, _seeded)
     if action in {"ml-train", "ml-predict", "ml-beam-evaluate"}:
@@ -491,11 +498,22 @@ def run_project(data):
                     "instruments": _instruments(controller.ofdm_config, 42),
                     "warnings": ["WaveformController is a simplified OFDM model independent of the selected connect engine; "
                                  "instrument traces are generated TX source samples (core source seed 42), not RX samples."]}
+        # Only the canvas generator opts into native two-hop wall attenuation.
+        # Ordinary Studio links retain their original semantics. SimRIS does not
+        # consume this LightRIS-specific impairment; annotate the actual engine.
+        if _canvas_wall_loss:
+            _, ap_loss = net.environment.check_line_of_sight(net.get(ap).pos, net.get(ris).pos)
+            _, ue_loss = net.environment.check_line_of_sight(net.get(ris).pos, net.get(ue).pos)
+            wall_loss = ap_loss + ue_loss
+            net.set_impairments({"extra_path_loss_dB_ris": wall_loss})
         result = _SERVICE.execute_connect(
             net, "<studio-project>", ap_name=ap, ris_name=ris, ue_name=ue,
             beam_angle_deg=(_number(settings, "beamAngle", 0, -360, 360)
                             if settings.get("beamAngle") is not None else None),
         ).result
+        if _canvas_wall_loss:
+            result["canvas_wall_intersection_loss_db"] = wall_loss
+            result["canvas_wall_loss_db"] = wall_loss if result.get("channel_model_used") == "lightris" else 0.0
         return {"action": action, "result": result, "phases": _phase_payload(net, ris),
                 "selection": {"ap": ap, "ris": ris, "ue": ue}}
 

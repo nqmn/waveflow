@@ -21,6 +21,7 @@ benchmarks, or dataset tools that are not intended for automated pytest runs.
 | `test_studio_api.py` | pytest | 14 | Studio API | Native engine parity and fallback, RNG isolation, walls, sweeps, path search, OFDM instruments, scikit-rf cascade, topology validation, safe CLI and legacy route preservation |
 | `test_studio_predictor.py` | pytest | 51 | Generic ML Predictor | Six algorithms / ten valid task combinations, numeric model parity, frozen inference incl unlabeled data, split isolation, train-only scaling, graph/endpoint checks and artifact limits |
 | `test_studio_predictor_api.py` | pytest | 5 | ML integration | Public API and CLI round-trip, explicit regression azimuth → native RF engine parity, invalid wires/row/classification rejection, payload cap |
+| `test_studio_canvas_dataset.py` | pytest | 41 | Canvas RF dataset generation | Physical scene vs layout independence, native engine parity, stable RIS selection/ties, random/grid/trajectory/human sampling, RF and wall sweeps, exact seeds/RNG isolation, bounds, CSV training and frozen inference |
 | `test_studio_dataset.py` | pytest | 31 | Native dataset generation | All four builders, independent angle/distance checks, CLI CSV parity, deterministic seeds/RNG isolation, direct and CSV-reloaded ML training/frozen inference, invalid settings and graph/azimuth guards, stable browser-normalized model fingerprint |
 | `test_studio_templates.py` | pytest | 26 | Frozen reference catalog | All 17 API results, expected paper discrepancies, immutable references, no-data and fixture-only states, data fingerprints, edits/layout, validation errors, deterministic repeat |
 | `test_studio_nazar2025.py` | pytest | 16 | Nazar channel | Independent Rician, pathloss, pilot, SINR, shape and power checks |
@@ -91,6 +92,8 @@ Reference template browser smoke: `python tools/studio_reference_smoke.py --scre
 Standalone predictor browser smoke: `python tools/studio_predictor_smoke.py --screenshots` exercises train and frozen inference, CSV upload, model/project export/import, and real native RF evaluation. Numeric model artifacts are local; no arbitrary ONNX, pickle, live sensor data or measured RF hardware validation. Only the documented typed predictor graph and azimuth bridge execute.
 
 Dataset generator browser smoke: `python tools/studio_dataset_smoke.py --screenshots` checks native generation, table/CSV/JSON export, direct training, fresh-seed frozen inference, and import into a separate CSV-input project. Generated data is synthetic; no measured channel or arbitrary parameter sweep validation is implied. Native SimRIS probe budget and angle conventions are preserved.
+
+Canvas dataset browser smoke: `python tools/studio_canvas_dataset_smoke.py --screenshots` exercises the real scene preset, recorded coordinates, candidate labels, generic ML training and frozen CSV/JSON replay, project round-trip, selected-RIS regression and a human trajectory. Explicit two-hop native LightRIS wall-loss parity and SimRIS omission are tested; no measured hardware or LiDAR detector validation is claimed.
 
 Studio launch parity: `test_smoke.py::test_studio_web_alias_keeps_legacy_launcher` verifies both launch aliases use the same host and port without starting the server.
 

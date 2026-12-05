@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {BookOpen,CheckCircle2,ChevronRight,ChevronLeft,CircleAlert,ClipboardCheck,Database,Download,ExternalLink,FlaskConical,FolderOpen,LockKeyhole,Play,Search,X} from 'lucide-react';
-import {isMLAction,isMLDataset,datasetSourceLabel,datasetProvenance,exportDatasetCSV,suggestedBeamFeatures,type MLDataset,type Project} from './model';
+import {isMLAction,isMLDataset,datasetSourceLabel,datasetProvenance,exportDatasetCSV,suggestedDatasetConfig,type MLDataset,type Project} from './model';
 import {PhaseGrid} from './Charts';
 
 export type Evidence=Record<string,any>;
@@ -160,12 +160,14 @@ export function ResearchResults({template,project,report,run,busy,onOpen,onRun,o
 export function DatasetViewer({dataset,busy,canConfigure,onConfigure,onGenerate,onImport}:{dataset?:MLDataset;busy:boolean;canConfigure:boolean;onConfigure:()=>void;onGenerate?:()=>void;onImport:()=>void}){
  const [page,setPage]=useState(0),[column,setColumn]=useState('');
  const pageSize=25,total=dataset?.rows.length??0,pages=Math.max(1,Math.ceil(total/pageSize)),shownPage=Math.min(page,pages-1);
- const effective=dataset?.columns.includes(column)?column:dataset?.columns.includes('best_angle')?'best_angle':dataset?.columns[0]??'';
+ const suggestion=suggestedDatasetConfig(dataset);
+ const effective=dataset?.columns.includes(column)?column:suggestion?.target??(dataset?.columns.includes('best_angle')?'best_angle':dataset?.columns[0]??'');
+ const categorical=(suggestion?.task==='classification'&&effective===suggestion.target)||/^ris\d+_(engine|fallback)$/.test(effective);
  useEffect(()=>{setPage(0);setColumn('')},[dataset]);
  const values=useMemo(()=>dataset?dataset.rows.map(r=>r[dataset.columns.indexOf(effective)]):[],[dataset,effective]);
  const stats=useMemo(()=>{
   if(!values.length)return null;
-  const numeric=values.every(finite);
+  const numeric=!categorical&&values.every(finite);
   if(numeric){
    const a=values as number[],min=Math.min(...a),max=Math.max(...a),mean=a.reduce((sum,v)=>sum+v,0)/a.length,std=Math.sqrt(a.reduce((sum,v)=>sum+(v-mean)**2,0)/a.length);
    const n=min===max?1:10,counts=new Array(n).fill(0) as number[];
@@ -175,27 +177,36 @@ export function DatasetViewer({dataset,busy,canConfigure,onConfigure,onGenerate,
   const categories=new Map<string,number>();for(const v of values)categories.set(String(v),(categories.get(String(v))??0)+1);
   const most=Array.from(categories).sort((a,b)=>b[1]-a[1]).slice(0,12);
   return {numeric,counts:most.map(v=>v[1]),labels:most.map(v=>v[0]),unique:categories.size};
- },[values]);
+ },[values,categorical]);
  const provenance=datasetProvenance(dataset),parameters=provenance.parameters&&typeof provenance.parameters==='object'&&!Array.isArray(provenance.parameters)?Object.entries(provenance.parameters):[];
- const suggested=suggestedBeamFeatures(dataset);
- const beamData=!!suggested?.length;
  const warnings=Array.isArray(provenance.warnings)?provenance.warnings.filter(v=>typeof v==='string'):[];
+ const entries=(v:unknown):[string,unknown][]=>v&&typeof v==='object'&&!Array.isArray(v)?Object.entries(v):[];
+ const engineCounts=entries(provenance.engine_counts),fallbackCounts=entries(provenance.fallback_counts);
+ const candidates=Array.isArray(provenance.candidates)?provenance.candidates.filter(c=>c&&typeof c==='object'&&Number.isInteger(c.index)&&typeof c.name==='string'):[];
+ const scene=provenance.scene&&typeof provenance.scene==='object'&&!Array.isArray(provenance.scene)?provenance.scene as Record<string,unknown>:null;
+ const sceneNodes=Array.isArray(scene?.nodes)?scene.nodes.filter(n=>n&&typeof n==='object'):[];
+ const canvas=provenance.mode==='canvas'||suggestion?.canvas;
  return <div className="research-view dataset-view">
   <div className="research-heading"><div className="research-icon dataset-icon"><Database size={21}/></div><div><div className="reference-kicker">LOCAL DATA WORKSPACE</div><h2>Dataset viewer</h2><p>Inspect full-precision generated or imported rows before training the ML Predictor.</p></div></div>
   {!dataset?<div className="research-start"><Database size={34}/><h3>No dataset attached</h3><p>Run the Dataset Generator or import a local CSV or WaveFlow dataset JSON. Then wire the source through Preprocessing to ML Predictor.</p><div className="ml-model-actions">{onGenerate&&<button className="research-button dataset-primary" disabled={busy} onClick={onGenerate}><Play size={14}/> Run generator</button>}<button className="research-button" disabled={busy} onClick={onImport}><FolderOpen size={14}/> Load CSV</button></div></div>:<>
    <section className="research-section dataset-summary"><div className="research-section-title"><h3><CheckCircle2 size={16}/> Attached dataset snapshot</h3><span className="dataset-source">{datasetSourceLabel(dataset)}</span></div>
     <div className="research-metrics"><div><span>ROWS</span><b>{total.toLocaleString()}</b></div><div><span>COLUMNS</span><b>{dataset.columns.length}</b></div>{typeof provenance.mode==='string'&&<div><span>BUILDER</span><b>{provenance.mode}</b></div>}{typeof (provenance.parameters as any)?.seed==='number'&&<div><span>GENERATION SEED</span><b>{(provenance.parameters as any).seed}</b></div>}</div>
-    <p className="reference-hint">The table is attached to the project and available to the connected ML Predictor. Editing generator properties does not change these rows; rerun generation explicitly. An attached frozen model is unchanged.</p>
+    <p className="reference-hint">The table is attached to the project and available to the connected ML Predictor. Editing geometry, wiring, simulation setup or generator properties does not change these rows; rerun generation explicitly. An attached frozen model is unchanged.</p>
     {dataset.source_kind==='generated-rf'&&<p className="edited-reference-note"><CircleAlert size={15}/> Simulation-produced RF data, not measured hardware data. The recorded metadata describes the generated snapshot and is not independently authenticated after import.</p>}
     {typeof provenance.target_semantics==='string'&&<p className="reference-hint"><b>Target:</b> {String(provenance.target??'best_angle')} · {provenance.target_semantics}</p>}
     {typeof provenance.fingerprint==='string'&&<p className="reference-hint dataset-hash" title={provenance.fingerprint}><b>Fingerprint:</b> {provenance.fingerprint}</p>}
+    {typeof provenance.scene_fingerprint==='string'&&<p className="reference-hint dataset-hash" title={provenance.scene_fingerprint}><b>Scene fingerprint:</b> {provenance.scene_fingerprint}</p>}
+    {canvas&&engineCounts.length>0&&<div className="dataset-engine-evidence"><b>Actual native engine · link evaluations</b><div className="research-metrics">{engineCounts.map(([k,v])=><div key={k}><span>{k.toUpperCase()}</span><b>{val(v)}</b></div>)}</div><p className="reference-hint">Per-panel engine codes: 0 = LightRIS, 1 = SimRIS. Fallback flag: 1 = fallback.</p>{fallbackCounts.length>0?<><b>Fallback reasons</b><ul className="reference-limitations">{fallbackCounts.map(([k,v])=><li key={k}>{k} · {val(v)} evaluations</li>)}</ul></>:<p className="reference-hint">No native engine fallback recorded.</p>}</div>}
+    {canvas&&candidates.length>0&&<div className="dataset-engine-evidence"><b>Candidate class mapping</b><div className="candidate-tags">{candidates.map((c,i)=><span key={i}>{c.index} · {c.name}</span>)}</div><p className="reference-hint">best_ris_index is zero-based; each candidate is a separate AP → RIS → UE path.</p></div>}
+    {scene&&<details className="dataset-parameters dataset-scene"><summary>Recorded canvas scene</summary>{sceneNodes.length>0&&<div className="evidence-table"><table aria-label="Recorded canvas positions"><thead><tr><th>Component</th><th>Type</th><th>X (m)</th><th>Y (m)</th><th>Z (m)</th></tr></thead><tbody>{sceneNodes.map((n,i)=><tr key={i}><td>{val(n.name??n.id)}</td><td>{val(n.type)}</td><td>{val(n.x)}</td><td>{val(n.y)}</td><td>{val(n.z)}</td></tr>)}</tbody></table></div>}<p className="reference-hint">Original physical coordinates, RF component parameters, wiring, engine settings and endpoint selection. The variation parameters below define how each row changes this scene.</p><details className="dataset-scene-json"><summary>Full scene metadata (JSON)</summary><pre>{JSON.stringify(scene,null,2)}</pre></details></details>}
     {parameters.length>0&&<details className="dataset-parameters"><summary>Recorded generation parameters</summary><div className="dataset-param-list">{parameters.map(([k,v])=><div key={k}><span>{k}</span><b>{val(v)}</b></div>)}</div></details>}
     <div className="ml-model-actions"><button className="research-button reference-primary" disabled={busy} onClick={()=>saveFile('waveflow-dataset.csv',exportDatasetCSV(dataset),'text/csv;charset=utf-8')}><Download size={14}/> Export dataset CSV</button><button className="research-button" disabled={busy} onClick={()=>saveFile('waveflow-dataset.json',JSON.stringify(dataset,null,2))}><Download size={14}/> Export dataset JSON</button></div>
     <p className="reference-hint">CSV retains numeric precision for ML import; JSON and Save project preserve provenance and unmodified string values. CSV protects spreadsheet-formula-like text with a leading apostrophe.</p>
    </section>
-   {beamData&&<section className="research-section dataset-config"><div className="research-section-title"><h3>Beam regression columns</h3><span>Local deflection (°)</span></div>
-    <p className="reference-hint"><b>Target:</b> best_angle · Recommended feature columns: {suggested?.join(', ')}.</p>
-    <p className="edited-reference-note"><CircleAlert size={15}/> Only use inputs independently available at prediction time. UE coordinates, departure-angle trig and oracle/aligned-beam RF metrics may expose the target. The cross-builder preset assumes independently measured d_ris_ue. Do not mix signed and unsigned target modes. Never treat best_angle as absolute azimuth. Held-out geometric labels alone do not prove improved physical beams.</p>
+   {suggestion&&<section className="research-section dataset-config"><div className="research-section-title"><h3>{suggestion.canvas?'Canvas prediction columns':'Beam regression columns'}</h3><span>{suggestion.canvas?suggestion.task==='classification'?'RIS class index':'Absolute azimuth (°)':'Local deflection (°)'}</span></div>
+    <p className="reference-hint"><b>Target:</b> {suggestion.target} · Recommended feature columns: {suggestion.features.join(', ')}.</p>
+    <p className="edited-reference-note"><CircleAlert size={15}/>{suggestion.canvas?'Known-position surrogate: only use these features when position and RF settings are independently available at inference. Do not use best_ris_index, beam azimuth or per-panel SNR/power/steering metrics as inputs. These labels are native geometry/engine outputs, not measured beams or results of an exhaustive angle scan. Multi-RIS class labels compare separately simulated paths, not coherent combining.':' Only use inputs independently available at prediction time. UE coordinates, departure-angle trig and oracle/aligned-beam RF metrics may expose the target. The cross-builder preset assumes independently measured d_ris_ue. Do not mix signed and unsigned target modes. Never treat best_angle as absolute azimuth. Held-out geometric labels alone do not prove improved physical beams.'}</p>
+    {suggestion.canvas&&suggestion.task==='classification'&&new Set(dataset.rows.map(r=>r[dataset.columns.indexOf(suggestion.target)])).size<2&&<p className="edited-reference-note"><CircleAlert size={15}/> Only one RIS class appears in these rows. Vary the position range or topology before training a classifier.</p>}
     <button className="research-button" disabled={busy||!canConfigure} onClick={onConfigure}>Use suggested features</button>
     {!canConfigure&&<p className="reference-hint">To apply these columns, use one ML Predictor without an attached frozen model or absolute-azimuth controller.</p>}
    </section>}
@@ -203,7 +214,7 @@ export function DatasetViewer({dataset,busy,canConfigure,onConfigure,onGenerate,
    {stats&&<section className="research-section dataset-stats"><div className="research-section-title"><h3>Column distribution</h3><span>{stats.numeric?'Numeric':'Categorical / mixed'}</span></div><label className="dataset-column-label">Inspect column <select aria-label="Inspect dataset column" value={effective} onChange={e=>setColumn(e.target.value)}>{dataset.columns.map(c=><option key={c}>{c}</option>)}</select></label>
     <div className="research-metrics"><div><span>COUNT</span><b>{values.length}</b></div><div><span>DISTINCT</span><b>{stats.unique}</b></div>{stats.numeric&&<><div><span>MIN</span><b>{val(stats.min)}</b></div><div><span>MAX</span><b>{val(stats.max)}</b></div><div><span>MEAN</span><b>{val(stats.mean)}</b></div><div><span>STD DEV (population)</span><b>{val(stats.std)}</b></div></>}</div>
     <div className="dataset-histogram" role="img" aria-label={effective+' distribution'}>
-      {stats.counts.map((n,i)=><div className="dataset-bin" key={i} title={stats.labels[i]+': '+n}><span>{n}</span><div className="dataset-track"><i style={{height:(n/Math.max(1,...stats.counts)*100)+'%'}}/></div><small>{stats.labels[i]}</small></div>)}
+      {stats.counts.map((n,i)=>{const label=effective==='best_ris_index'&&candidates.length?candidates.find(c=>String(c.index)===stats.labels[i])?.name??stats.labels[i]:stats.labels[i];return <div className="dataset-bin" key={i} title={label+': '+n}><span>{n}</span><div className="dataset-track"><i style={{height:(n/Math.max(1,...stats.counts)*100)+'%'}}/></div><small>{label}</small></div>})}
     </div><p className="reference-hint">{stats.numeric?'Equal-width bins across the observed range.':'Up to 12 most frequent categories.'} Hover a bar for its bin and count.</p>
    </section>}
    <section className="research-section dataset-rows"><div className="research-section-title"><h3>Dataset rows</h3><span>{total.toLocaleString()} × {dataset.columns.length}</span></div><div className="evidence-table dataset-table"><table aria-label="Attached dataset rows"><thead><tr><th>#</th>{dataset.columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{dataset.rows.slice(shownPage*pageSize,(shownPage+1)*pageSize).map((row,i)=><tr key={i}><td>{shownPage*pageSize+i+1}</td>{row.map((v,j)=><td key={j} title={String(v)}>{val(v)}</td>)}</tr>)}</tbody></table></div>
