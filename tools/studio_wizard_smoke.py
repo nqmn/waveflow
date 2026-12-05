@@ -101,7 +101,10 @@ def main():
             d.wait_for(state="hidden")
             if action not in REFERENCES:
                 assert page.locator(".project-title b").inner_text() == "Wizard: " + title
-            act(action_button, "/studio/api/run", action)
+            run = act(action_button, "/studio/api/run", "graph-run" if action in REFERENCES else action)
+            if action in REFERENCES:
+                assert any(out.get("kind") == "research-result" and out.get("value", {}).get("action") == action
+                           for node in run["graph"]["nodes"] for out in node["outputs"].values())
             if action == "dataset-generate":
                 act("Train model", "/studio/api/run", "ml-train")
             if action == "ml-train" and title == "ML beamforming":

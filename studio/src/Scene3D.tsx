@@ -14,7 +14,7 @@ export default function Scene3D({nodes,dark,activePath}:{nodes:Component[],dark:
  scene.add(new THREE.HemisphereLight(0xffffff,0x64748b,2.3));const sun=new THREE.DirectionalLight(0xffffff,1.8);sun.position.set(10,20,8);scene.add(sun);
  const grid=new THREE.GridHelper(Math.ceil(span*2),Math.ceil(span*2),dark?0x557489:0x9cabb7,dark?0x324150:0xc0ccd6);grid.position.set(cx,0,cy);scene.add(grid);
  const maps:Record<string,THREE.Vector3>={};
- for(const n of nodes){if(!['ap','ris','ue','wall','human','lidar','camera','radar'].includes(n.type))continue;let g:THREE.BufferGeometry;let color=0x198bae;let h=.8;let rot=0;let px=n.x,py=n.y;
+ for(const n of nodes){if(!['ap','ris','ue','wall','human','lidar','camera','radar','lidar-study-source','isac-lidar-series','isac-radar-series'].includes(n.type))continue;let g:THREE.BufferGeometry;let color=0x198bae;let h=.8;let rot=0;let px=n.x,py=n.y;
  if(n.type==='wall'){const ex=Number(n.params.endX),ey=Number(n.params.endY);g=new THREE.BoxGeometry(Math.hypot(ex-n.x,ey-n.y),2.3,.12);px=(n.x+ex)/2;py=(n.y+ey)/2;h=1.15;rot=-Math.atan2(ey-n.y,ex-n.x);color=0x9ba8b5;}
  else if(n.type==='ris'){g=new THREE.BoxGeometry(.15,1.5,1.3);color=0x25aa94;h=.9;rot=-Number(n.params.normalAngle||0)*Math.PI/180;}
  else if(n.type==='human'){g=new THREE.CapsuleGeometry(.22,1.2);h=.8;color=0xe0a047;}

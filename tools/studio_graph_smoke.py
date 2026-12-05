@@ -111,17 +111,17 @@ def main():
             button("Schematic", page.locator(".workspace-tabs")).click()
             shot("04-lidar-ml-rf-graph")
             sensor_run = execute(len(t["project"]["nodes"]))
-            assert any(n["outputs"].get("control-out", {}).get("kind") == "beam-command"
+            assert any(n["outputs"].get("sensor-out", {}).get("kind") == "research-result"
                        for n in sensor_run["graph"]["nodes"])
             shot("05-lidar-graph-results")
 
-            # Original paper-aware frozen validation still exists, independent
-            # of the editable component run.
+            # Frozen criteria validate the migrated graph result, not a separate legacy run.
             with page.expect_response(lambda r: r.url.endswith("/studio/api/templates/validate"),
                                       timeout=90000) as event:
                 button("Validate results").click()
             assert event.value.ok and event.value.json()["status"] == "pass"
             assert not event.value.json()["modified"]
+            assert event.value.json()["graph_run"]["result"]["graph_sha256"] == sensor_run["result"]["graph_sha256"]
 
             t = reference("18-csi-basic")
             csi_run = execute(len(t["project"]["nodes"]))
@@ -132,10 +132,21 @@ def main():
             node.get_by_role("button", name="control-out", exact=False).click()
             expect(node.get_by_role("button", name="Export frozen model")).to_be_visible()
             shot("06-csi-frozen-model")
+            assert not node.get_by_role("button", name="Use model in project").count()
+            # The research policy requires a held-out training split. Exercise
+            # reusable frozen inference independently in the generic CSI graph.
+            page.get_by_label("Reference preset").select_option("csi-dataset")
+            expect(page.locator(".react-flow__node")).to_have_count(7)
+            standalone_count = 7
+            standalone = execute(standalone_count)
+            predict = next(n for n in standalone["graph"]["nodes"] if n["type"] == "ml-predictor")
+            node = page.locator(f'[data-node-id="{predict["id"]}"]')
+            node.scroll_into_view_if_needed()
+            node.get_by_role("button", name="control-out", exact=False).click()
             node.get_by_role("button", name="Use model in project").click()
             button("Graph results", page.locator(".workspace-tabs")).click()
             expect(page.get_by_role("heading", name="No current graph result")).to_be_visible()
-            frozen = execute(len(t["project"]["nodes"]))
+            frozen = execute(standalone_count)
             frozen_predict = next(n for n in frozen["graph"]["nodes"] if n["type"] == "ml-predictor")
             assert frozen_predict["outputs"]["control-out"]["value"]["result"]["train_rows"] == 0
             shot("08-frozen-inference")

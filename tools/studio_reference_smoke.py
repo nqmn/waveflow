@@ -1,4 +1,4 @@
-"""Optional real-browser reference-catalog regression and screenshots.
+"""Authenticated browser component-migrated reference regression and screenshots.
 
 Run after installing Playwright and Chromium: python tools/studio_reference_smoke.py
 Add --screenshots to refresh the guide's images.
@@ -19,7 +19,7 @@ def main():
     from playwright.sync_api import sync_playwright
     from werkzeug.serving import make_server
     from studio_browser_auth import create_smoke_app, browser_sign_in
-    from app.studio_templates import list_templates
+    from app.studio_templates import list_templates, get_template
 
     out = Path(__file__).resolve().parents[1] / "docs/studio/references"
     server = make_server("127.0.0.1", 0, create_smoke_app())
@@ -45,7 +45,9 @@ def main():
             def button(name, scope=None):
                 return (scope or page).get_by_role("button", name=name, exact=True)
 
-            for i, t in enumerate(list_templates()):
+            for i, summary in enumerate(list_templates()):
+                t = get_template(summary["id"])
+                assert t.get("graph_migrated") and t.get("result_node_id"), t["id"]
                 button("Reference templates", page.locator(".menubar")).click()
                 dialog = page.get_by_role("dialog", name="Reference templates")
                 dialog.locator(".reference-option").filter(has_text=t["title"]).click()
@@ -53,20 +55,38 @@ def main():
                 if i == 0:
                     shot("00-library")
                 button("Load template", dialog).click()
-                if i in (3, 4, 12, 15, 16, 17, 18, 19, 20, 21):
-                    button("Schematic", page.locator(".workspace-tabs")).click()
-                    shot(t["id"] + "-schematic")
-                with page.expect_response(lambda r: r.url.endswith("/studio/api/run") and r.request.method == "POST", timeout=60000) as event:
+                button("Schematic", page.locator(".workspace-tabs")).click()
+                page.wait_for_function("(count) => document.querySelectorAll('.react-flow__node').length === count", arg=len(t["project"]["nodes"]))
+                shot(t["id"] + "-schematic")
+                with page.expect_response(lambda r: r.url.endswith("/studio/api/run") and r.request.method == "POST", timeout=120000) as event:
                     button("Run simulation").click()
                 r = event.value
-                assert r.ok and r.json()["action"] == t["action"], r.json()
-                page.locator(".research-view").wait_for()
-                with page.expect_response(lambda r: r.url.endswith("/studio/api/templates/validate") and r.request.method == "POST", timeout=60000) as event:
+                simulation = r.json()
+                assert r.ok and simulation["action"] == "graph-run", simulation
+                assert r.request.post_data_json["action"] == "graph-run"
+                assert simulation["result"]["executed_nodes"] == len(t["project"]["nodes"])
+                analysis = next(node for node in simulation["graph"]["nodes"] if node["id"] == t["result_node_id"])
+                artifact = analysis["outputs"]["sensor-out"]
+                assert artifact["kind"] == "research-result" and artifact["value"]["action"] == t["action"]
+                # Run simulation presents the result envelope emitted by the graph.
+                page.locator(".research-view").get_by_role("heading", name=t["title"], exact=True).wait_for()
+                button("Graph results", page.locator(".workspace-tabs")).click()
+                page.locator(f'.graph-node[data-node-id="{t["result_node_id"]}"]').wait_for()
+                assert page.locator(".graph-node").count() == len(t["project"]["nodes"])
+                button("Research results", page.locator(".workspace-tabs")).click()
+                with page.expect_response(lambda r: r.url.endswith("/studio/api/templates/validate") and r.request.method == "POST", timeout=120000) as event:
                     button("Validate results").click()
                 r = event.value
                 result = r.json()
                 assert r.ok, result
                 assert not result["modified"], result
+                assert result["run"]["action"] == t["action"]
+                graph = result["graph_run"]
+                assert graph["action"] == "graph-run"
+                assert graph["result"]["graph_sha256"] == simulation["result"]["graph_sha256"]
+                assert graph["result"]["executed_nodes"] == len(t["project"]["nodes"])
+                analyzed = next(node for node in graph["graph"]["nodes"] if node["id"] == t["result_node_id"])
+                assert analyzed["outputs"]["sensor-out"]["value"] == result["run"]
                 status = "data_required" if i in (13,16) else "fail" if i in (8,10) else "pass"
                 assert result["status"] == status, result["checks"]
                 passed = status == "pass"
@@ -107,7 +127,7 @@ def main():
                     fixture_path.write_text(json.dumps(dataset))
                     page.get_by_label("Dataset JSON file").set_input_files(str(fixture_path))
                     button("Replace dataset").wait_for()
-                    with page.expect_response(lambda r:r.url.endswith("/studio/api/templates/validate") and r.request.method=="POST",timeout=60000) as event:
+                    with page.expect_response(lambda r:r.url.endswith("/studio/api/templates/validate") and r.request.method=="POST",timeout=120000) as event:
                         button("Validate results").click()
                     report = event.value.json()
                     assert report["status"]=="fixture_only" and report["run"]["result"]["evaluated"],report
@@ -122,7 +142,7 @@ def main():
                     page.locator(".menubar input[type=file]").set_input_files(str(path))
                     button("Replace dataset").wait_for()
                     assert page.locator(".reference-context").get_by_text(t["title"],exact=True).count()==1
-                print("PASS browser:", t["id"], "validation", label, flush=True)
+                print("PASS browser component graph:", t["id"], len(t["project"]["nodes"]), "nodes validation", label, flush=True)
             assert not errors, errors
             browser.close()
     finally:
