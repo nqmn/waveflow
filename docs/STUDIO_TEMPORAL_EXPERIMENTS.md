@@ -139,6 +139,8 @@ python -m playwright install chromium
 PYTHONPATH=. python tools/studio_maturity_smoke.py --screenshots
 ```
 
+Final local backend regression: **1,135 passed** (65 new focused tests), two dependency/fixture deprecation warnings; all authenticated browser regression scripts passed, including seven maturity stages and the 22 reference graphs. The distributable wheel was built and checked from a clean checkout.
+
 A comparison with the independently captured pre-maturity graph checkout
 (7e18246ded54e5f1f4a81bb6f9b725b7a6f22910, identical local source tree) found
 22/22 template parity: 198 unchanged criterion records, 2,268 numeric result
