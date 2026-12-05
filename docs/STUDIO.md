@@ -20,7 +20,7 @@ Open [http://127.0.0.1:5000/studio/](http://127.0.0.1:5000/studio/). The origina
 - **Left:** search the component library; drag blocks onto the schematic or click to add them.
 - **Centre:** connect matching coloured ports. Drag to rearrange; zoom, pan, snap to grid and use the minimap.
 - **Right:** select a component to edit its name, physical coordinates and parameters. Set the engine, link endpoints, seed and sweep settings.
-- **Top:** choose a reference preset; create, undo/redo, open or export projects as JSON.
+- **Top:** New opens the project chooser; choose a reference preset, undo/redo, open or export projects as JSON.
 - **Bottom:** terminal, metrics, phase matrix, plots and diagnostics. Resize or collapse it; pop out instrument windows.
 
 RF, sensor, ML and control ports are distinct. Invalid connections are rejected. RF cascade stages can be inserted directly into an existing wire.
@@ -446,4 +446,59 @@ See [CSI references](STUDIO_TEMPLATES.md#temporal-csi-forecasting-1822) for the 
 ```bash
 python tools/studio_csi_smoke.py --screenshots
 python tools/studio_reference_smoke.py --screenshots --start 18
+```
+
+## 12. Guided Project Wizard
+
+Choose **New** in the menu or ribbon. Choose **Guided Wizard** for a
+step-by-step project, **Reference Templates** for a frozen reproducible
+experiment, or **Blank / Advanced Project** for a fully manual canvas.
+The current project is unchanged until you create or load a project.
+
+![New project chooser](studio/wizard/01-new-project.jpg)
+
+Select the objective. The wizard shows only relevant steps (physical
+geometry, RF settings, data and mobility, ML, then review). Enter your
+parameters, check the summary, and create the editable canvas. There is
+no new simulator: the same typed graph and Python runtime are used.
+
+![Guided objectives](studio/wizard/02-objectives.jpg)
+
+| Objective | Next action on the generated canvas |
+| --- | --- |
+| Direct link | Direct |
+| Single RIS beamforming | Connect |
+| Multi-RIS path analysis | Paths (native path estimator, not coherent combining) |
+| LiDAR-assisted beamforming | Run simulation / Validate results (reference 05) |
+| CSI forecasting | Generate dataset → Use suggested features → Train model |
+| Predictive RIS beamforming | Run simulation / Validate results (reference 22) |
+| Canvas dataset + ML | Generate dataset → Use suggested features → Train model |
+| Native dataset + ML | Generate dataset → Use suggested features → Train model |
+| Standalone ML Predictor | Import data or use the labelled demo → Train model |
+| ML beamforming | Train model → Use trained model → Evaluate ML beam |
+| RF cascade | Cascade |
+| OFDM analysis | OFDM |
+
+For example, select CSI forecasting, review the geometry and RF frequency,
+set the temporal history/horizon and ML model, and create the project.
+[Environment setup](studio/wizard/03-csi-step-2.jpg) · [RF settings](studio/wizard/03-csi-step-3.jpg) · [Sequence settings](studio/wizard/03-csi-step-4.jpg) · [ML settings](studio/wizard/03-csi-step-5.jpg).
+
+Generated CSI remains a reduced synthetic LOS/fading model. The LiDAR and
+predictive RIS objectives open frozen, editable reference copies; they do
+not imply live detector or arbitrary closed-loop graph support.
+
+![CSI wizard review](studio/wizard/04-csi-review.jpg)
+
+![Created CSI canvas](studio/wizard/05-csi-generated-canvas.jpg)
+
+![CSI forecasting results](studio/wizard/06-csi-trained.jpg)
+
+To reproduce a reference experiment, use **New → Reference Templates**,
+load the template and click **Run simulation → Validate results**. Export
+**Save project** and reopen the JSON to rerun it. See
+[reference replay results](STUDIO_TEMPLATES.md#reproducibility-check).
+
+```bash
+PYTHONPATH=. python tools/studio_wizard_smoke.py --screenshots
+PYTHONPATH=. python tools/studio_reference_smoke.py --via-wizard
 ```

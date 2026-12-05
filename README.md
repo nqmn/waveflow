@@ -34,9 +34,9 @@ waveflow web
 
 Open **http://127.0.0.1:5000/studio/** in your browser. The original GUI is still available at `/`, and the original `waveflow` and `waveflow ui` commands remain available.
 
-Studio combines a node-based schematic editor, physical environment, RF simulation, result inspection and a bottom WaveFlow terminal. It uses the existing Python simulation engine, not a JavaScript approximation. The standalone ML workflow can generate RF datasets from the current canvas scenario or independent native builders, inspect and export CSV/JSON, train models, and run frozen-model inference without an external application. A CSI time-series mode supports complex-channel history windows, held-out forecasting and predictive RIS policy references.
+Studio combines a node-based schematic editor, physical environment, RF simulation, result inspection and a bottom WaveFlow terminal. It uses the existing Python simulation engine, not a JavaScript approximation. The standalone ML workflow can generate RF datasets from the current canvas scenario or independent native builders, inspect and export CSV/JSON, train models, and run frozen-model inference without an external application. A CSI time-series mode supports complex-channel history windows, held-out forecasting and predictive RIS policy references. **New → Guided Wizard** creates editable, wired projects for twelve objectives using the same runtime (or opens the matching frozen experiment).
 
-**[Studio user guide with screenshots](docs/STUDIO.md)** · **[17 reproducible reference experiments](docs/STUDIO_TEMPLATES.md)** · **[Component coverage and roadmap](docs/STUDIO_COMPONENTS.md)** · **[INSTALL.md](INSTALL.md)**
+**[Studio user guide with screenshots](docs/STUDIO.md)** · **[22 reference experiments](docs/STUDIO_TEMPLATES.md)** · **[Component coverage and roadmap](docs/STUDIO_COMPONENTS.md)** · **[INSTALL.md](INSTALL.md)**
 
 Full installation options: **[INSTALL.md](INSTALL.md)**  
 Step-by-step tutorials: **[TUTORIAL.md](TUTORIAL.md)**

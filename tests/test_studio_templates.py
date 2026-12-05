@@ -1,5 +1,7 @@
 """End-to-end frozen reference catalog checks, separate from physical model tests."""
 from copy import deepcopy
+import json
+import math
 
 import pytest
 
@@ -25,6 +27,37 @@ IDS = [
     "21-csi-lidar", "22-csi-predictive-beam",
 ]
 PREFIX = "/studio/api/templates"
+
+
+def assert_same_reference_run(a, b):
+    """Exact equality of every scientific output, model, split and artifact.
+
+    Only the CSI predictor's measured wall-clock durations vary by design.
+    Require their presence and validity, then remove those specific fields
+    so differences elsewhere (including any phase, dataset, model or metric)
+    still fail reproduction. No physical tolerance is widened.
+    """
+    def comparable(run):
+        run = deepcopy(run)
+        if run["action"] == "csi-forecast":
+            results = [run["result"]]
+            if "csi_only_ablation" in run["artifacts"]:
+                results.append(run["artifacts"]["csi_only_ablation"]["result"])
+            for result in results:
+                for field in ("training_ms", "inference_ms", "inference_latency_ms_per_row"):
+                    duration = result.pop(field)
+                    assert math.isfinite(duration) and duration >= 0, (field, duration)
+        return run
+
+    assert comparable(a) == comparable(b)
+
+
+def assert_same_reference_report(a, b):
+    """Include validation status, fingerprints, and each individual check."""
+    assert_same_reference_run(a["run"], b["run"])
+    assert {k: v for k, v in a.items() if k != "run"} == {
+        k: v for k, v in b.items() if k != "run"
+    }
 
 
 @pytest.fixture
@@ -107,13 +140,19 @@ def test_unknown_or_missing_template_rejected(client):
         assert client.post(f"{PREFIX}/validate", json=request).status_code == 400
 
 
-@pytest.mark.parametrize("id", [IDS[0], IDS[4], IDS[6]])
+@pytest.mark.parametrize("id", IDS)
 def test_repeated_results_are_reproducible(client, id):
     t = get(client, id)
-    a, b = validate(client, t), validate(client, t)
-    assert a["checks"] == b["checks"]
-    assert a["run"]["result"] == b["run"]["result"]
-    assert a["run"].get("artifacts") == b["run"].get("artifacts")
+    a = validate(client, t)
+    # Reopen the catalog with an independent Flask application/client and
+    # load the exported project JSON, not the first client's in-memory data.
+    fresh_client = create_app().test_client()
+    original = get(fresh_client, id)
+    assert original == t
+    replay = {**original, "project": json.loads(json.dumps(a["project"], allow_nan=False))}
+    b = validate(fresh_client, replay)
+    assert_same_reference_report(a, b)
+    assert get(fresh_client, id) == original
 
 @pytest.mark.parametrize("slug,filename,func", [
     ("14-deepsense-lidar", "test_studio_deepsense.py", "analytical_dataset"),
@@ -135,3 +174,9 @@ def test_imported_analytical_fixtures_are_not_measured_validation(client, slug, 
     assert any(c["passed"] for c in r["checks"][1:])
     assert r["project"]["dataset"] == t["project"]["dataset"]
     assert "dataset" not in get(client, slug)["project"]
+    # Reproduce the analytical fixture without accidentally treating it as
+    # the authentic measured dataset required by the original reference.
+    fresh_client = create_app().test_client()
+    replay = {**t, "project": json.loads(json.dumps(r["project"], allow_nan=False))}
+    assert_same_reference_report(r, validate(fresh_client, replay))
+    assert "dataset" not in get(fresh_client, slug)["project"]

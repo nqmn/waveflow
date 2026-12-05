@@ -161,6 +161,7 @@ def main():
             event.value.save_as(str(saved))
             assert len(json.loads(saved.read_text())["nodes"]) == 5
             button("New", page.locator(".menubar")).click()
+            page.get_by_role("dialog", name="New project").get_by_role("button", name="Blank / Advanced Project", exact=True).click()
             page.locator("input[type=file]").set_input_files(str(saved))
             page.wait_for_function("document.querySelectorAll('.react-flow__node').length === 5")
             print("PASS project export/import", flush=True)

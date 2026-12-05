@@ -130,6 +130,7 @@ def main():
             assert project_data["dataset"] == fresh
             assert project_data["predictor_model"] == trained["artifacts"]["model"]
             button("New", page.locator(".menubar")).click()
+            page.get_by_role("dialog", name="New project").get_by_role("button", name="Blank / Advanced Project", exact=True).click()
             page.locator(".menubar input[type=file]").set_input_files(str(saved_project))
             button("Run prediction", page.locator(".ml-context")).wait_for()
             assert run("Run prediction", "ml-predict")["rows"] == inferred["rows"]

@@ -95,6 +95,7 @@ def main():
             assert project_json["predictor_model"] == model
             assert project_json["dataset"]["rows"] == [[12,-55],[19,5],[30,55]]
             button("New", page.locator(".menubar")).click()
+            page.get_by_role("dialog", name="New project").get_by_role("button", name="Blank / Advanced Project", exact=True).click()
             page.locator(".menubar input[type=file]").set_input_files(str(saved_project))
             button("Run prediction").wait_for()
             replay = run("Run prediction", "ml-predict")

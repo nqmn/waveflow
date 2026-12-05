@@ -3078,3 +3078,30 @@ Change budget: additive components/adapters, narrow dispatch and predictor split
 - Five seeded experiments report held-out complex NMSE versus persistence; no training/test frame overlap. LiDAR and CSI-only held-out performance is nearly tied. Predictive phase has only a small actual spectral-efficiency benefit under the strong direct path in this fixture. The oracle uses the identical finite codebook, not a different action space.
 - 23 current screenshots (7 CSI workflows, 15 CSI reference views and updated catalog) and simple usage/limits documented. Raw data exports separately; windowed data/model persist in the project. No measured CSI, exact paper replication, live detector, coherent multi-RIS, or deep sequence architectures in this stage.
 - Publication restricted to the existing feature branch; main, merges, releases and tags are out of scope.
+
+## Task: Adaptive guided Studio Project Wizard and full reference replay
+Mode: Standard
+Risk: Medium
+Confidence: Guarded
+Operational risk: Contained / Trivial
+Affected: Studio's New Project entry, isolated wizard UI, optional browser regression scripts and reference replay tests/docs.
+Consumers: The existing preset, typed project, reference library and runtime actions; no RF core or validation thresholds changed.
+Rollback plan: Revert feature-branch commit.
+Change budget: New wizard component and scoped styling, minimal entry-point wiring, browser smoke/22 replay checks, documentation and built assets/screenshots.
+[A: Wizard only builds valid editable projects through existing presets and frozen references. It is not a new simulator or an autonomous experiment runner. Two dataset-required references may reproduce a missing-data outcome but not measured results.]
+[PATTERN] Reuse preset(), parseProject(), existing reference library and native Studio API actions; keep frozen manifests immutable.
+
+### Steps
+- [x] Inspect current New Project, preset, catalog and API/test contracts.
+- [x] Add adaptive wizard and integrate both New entry points without removing blank mode, preset or reference access.
+- [x] Verify each guided objective with real native API and browser, including validation and cancel/back/blank paths.
+- [x] Replay all reference templates after export and reload; compare results/checks/artifacts and retain expected statuses.
+- [x] Document screenshots and reproducibility findings; build, test, commit and verify feature branch only.
+
+### Review
+- Full Python regression: 911 passed, two existing deprecation warnings; 50 catalog tests including exact fresh-client replays for all 22 (+19 tests).
+- Real Chromium: all 12 guided objectives executed using the native API; chooser, cancel, blank, undo, reference library, back/forward, invalid coordinates and invalid Doppler, changed direct wall, changed RIS phase/array/frequency and changed CSI history/horizon/trajectory counts verified. 144 raw frames and 129 causal windows generated for the customized CSI project; training succeeded.
+- Both reference entry routes passed 22/22 browser load/run/validate/export/clean-reopen/revalidate tests (18 validation PASS, two documented paper discrepancies, two DATA REQUIRED). Analytical fixtures replay as FIXTURE ONLY. Compare scientific results, models, datasets, checks and fingerprints exactly; only measured CSI training/inference durations excluded and individually checked finite/nonnegative. No manifests or tolerances changed.
+- General Studio, standalone predictor, native and canvas dataset and CSI browser smoke regressions passed. Build succeeded (existing chunk-size advisory) and 10 wizard screenshots documented.
+- Wizard checks its bounded configuration and generates editable projects; the native runtime can reject unsupported physical parameter combinations. LiDAR and predictive beam experiments use frozen references, not fabricated arbitrary live graph execution. Measured datasets for 14 and 17 not bundled.
+- Publication restricted to feat/waveflow-studio-v2.1; remote main, releases, tags and merges remain untouched.

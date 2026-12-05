@@ -135,6 +135,7 @@ def main():
 
             # Saved scene/project reload, then choose one RIS and generate azimuth.
             button("New", page.locator(".menubar")).click()
+            page.get_by_role("dialog", name="New project").get_by_role("button", name="Blank / Advanced Project", exact=True).click()
             page.locator(".menubar input[type=file]").set_input_files(str(project_path))
             expect(page.locator(".ml-summary")).to_contain_text("100 rows")
             button("Detach model", controls).click()
