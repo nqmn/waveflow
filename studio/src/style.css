@@ -553,3 +553,11 @@
 .study-fingerprint {display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:8px 10px;margin-top:9px;background:var(--panel-2);border:1px solid var(--subtle);border-radius:5px;min-width:0}
 .study-fingerprint span {font-size:10px;color:var(--muted);font-weight:600}
 .study-fingerprint code {font-size:11px;color:var(--text);user-select:text;overflow-wrap:anywhere;min-width:0}
+
+/* Baseband views keep plots bounded while exposing the complete artifact export. */
+.iq-artifact-view {display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.iq-artifact-view .research-plots {grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px}
+.iq-artifact-view .research-plot {padding:7px;min-width:0}
+.iq-artifact-view .plot {height:auto;min-height:0;padding:4px}
+.iq-artifact-view .plot svg {max-height:300px}
+.iq-param-note {color:var(--muted);font-size:10px;line-height:1.45;margin:8px 0 0}

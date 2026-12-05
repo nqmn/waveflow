@@ -22,7 +22,7 @@ export type ExperimentRun={action:'experiment-run';result:Record<string,unknown>
 
 const fieldNames=(n:Component|undefined)=>n?['x','y','z',...Object.keys(n.params).filter(k=>!k.includes('.')&&k.length<=121&&(typeof n.params[k]!=='string'||String(n.params[k]).length<=256)).map(k=>'params.'+k)]:[];
 const nodeValue=(n:Component,field:string):Scalar=>field.startsWith('params.')?n.params[field.slice(7)]:n[field as 'x'|'y'|'z'];
-const mobile=(p:Project)=>p.nodes.filter(n=>n.type==='ue'||n.type==='human');
+const mobile=(p:Project)=>p.nodes.filter(n=>n.type==='ue'||n.type==='human'||n.type==='iq-rx');
 const filename=(p:Project)=>p.name.replace(/[^a-zA-Z0-9_-]+/g,'-')||'waveflow';
 const number=(s:string,label:string,min:number,max:number,integer=false)=>{
  const n=Number(s);
@@ -34,12 +34,17 @@ export const defaultTemporalDraft=():TemporalDraft=>({steps:'5',dt_s:'0.1',veloc
 function defaultMetric(p:Project):MetricDraft{
  const ue=p.nodes.find(n=>n.type==='ue');
  if(ue)return {node_id:ue.id,name:'snr_dB',path:'summary.snr_dB'};
+ const rx=p.nodes.find(n=>n.type==='iq-rx');
+ if(rx)return {node_id:rx.id,name:'evm_rms',path:'summary.evm_rms'};
  const source=p.nodes.find(n=>n.type==='ap'||n.type==='rf-source');
  return source?{node_id:source.id,name:'source_power_dBm',path:'summary.source_power_dBm'}:{node_id:p.nodes[0]?.id??'',name:'metric',path:'summary.'};
 }
 function defaultFactor(p:Project):FactorDraft{
- const source=p.nodes.find(n=>n.type==='ap'&&typeof n.params.powerDbm==='number');
- if(source)return {node_id:source.id,field:'params.powerDbm',values:'[10,20]'};
+ const source=p.nodes.find(n=>(n.type==='ap'||n.type==='iq-tx')&&typeof n.params.powerDbm==='number');
+ if(source){
+  const power=Number(source.params.powerDbm);const levels=source.type==='iq-tx'?(power<=-90?[power,power+10]:[Math.max(-100,power-10),power]):[10,20];
+  return {node_id:source.id,field:'params.powerDbm',values:JSON.stringify(levels)};
+ }
  const n=p.nodes[0];
  return {node_id:n?.id??'',field:'x',values:JSON.stringify(n?[n.x]:[0])};
 }
@@ -112,7 +117,7 @@ export function TemporalWorkspace({project,draft,onChange,busy,run,onRun}:{proje
    <div className="research-section-title"><h3>Clock &amp; motion</h3><span>Seconds · metres / second</span></div>
    <fieldset disabled={busy} className="study-fields">
     <div className="study-field-grid"><label>Ticks (1–64)<input aria-label="Ticks" type="number" min="1" max="64" step="1" value={draft.steps} onChange={e=>onChange({...draft,steps:e.target.value})}/></label><label>Tick interval (s)<input aria-label="Tick interval (s)" type="number" min=".001" max="10" step="any" value={draft.dt_s} onChange={e=>onChange({...draft,dt_s:e.target.value})}/></label></div>
-    {mobile(project).length>0&&<><h4>Linear target motion</h4><p>Specify a constant world-frame velocity, or leave a target stationary. The project geometry itself is not changed.</p><div className="graph-table-wrap"><table className="study-motion"><thead><tr><th>Component</th><th>Vx (m/s)</th><th>Vy (m/s)</th><th>Vz (m/s)</th></tr></thead><tbody>{mobile(project).map(n=><tr key={n.id}><th scope="row">{n.name}</th>{(['x','y','z'] as const).map((axis,i)=><td key={axis}><input aria-label={n.name+' V'+axis+' (m/s)'} type="number" min="-100" max="100" step="any" value={draft.velocities[n.id]?.[i]??'0'} onChange={e=>{const v:[string,string,string]=[...(draft.velocities[n.id]??['0','0','0'])];v[i]=e.target.value;onChange({...draft,velocities:{...draft.velocities,[n.id]:v}})}}/></td>)}</tr>)}</tbody></table></div><button className="research-button" onClick={()=>onChange({...draft,velocities:{}})}>Reset motion</button></>}
+    {mobile(project).length>0&&<><h4>Linear target motion</h4><p>Specify a constant world-frame velocity, or leave a target stationary. The project geometry itself is not changed.</p>{project.nodes.some(n=>n.type==='iq-rx')&&<p>Baseband paths recompute from each tick’s geometry; this does not model temporally correlated fading.</p>}<div className="graph-table-wrap"><table className="study-motion"><thead><tr><th>Component</th><th>Vx (m/s)</th><th>Vy (m/s)</th><th>Vz (m/s)</th></tr></thead><tbody>{mobile(project).map(n=><tr key={n.id}><th scope="row">{n.name}</th>{(['x','y','z'] as const).map((axis,i)=><td key={axis}><input aria-label={n.name+' V'+axis+' (m/s)'} type="number" min="-100" max="100" step="any" value={draft.velocities[n.id]?.[i]??'0'} onChange={e=>{const v:[string,string,string]=[...(draft.velocities[n.id]??['0','0','0'])];v[i]=e.target.value;onChange({...draft,velocities:{...draft.velocities,[n.id]:v}})}}/></td>)}</tr>)}</tbody></table></div><button className="research-button" onClick={()=>onChange({...draft,velocities:{}})}>Reset motion</button></>}
     <p>Seed advances from the project seed once per tick. Component-specific seeds remain explicit. Delay memory is initialized at the beginning of each run and updated after all current-tick outputs.</p>
    </fieldset>
    {project.nodes.some(n=>n.type==='control-delay')&&<p className="study-info"><b>{project.nodes.filter(n=>n.type==='control-delay').length} delay block(s)</b> · Set Initial azimuth in component Properties. Only delayed control edges may break instantaneous cycles.</p>}

@@ -2,6 +2,7 @@ import React,{useState} from 'react';
 import {Activity,CheckCircle2,Download,Workflow} from 'lucide-react';
 import {catalog,exportDatasetCSV,isMLDataset,type Project} from './model';
 import {saveFile} from './Research';
+import {IQArtifact,iqArtifactDescription} from './IQArtifact';
 
 type Artifact={kind:string;value:unknown};
 type ExecutedNode={id:string;name:string;type:string;outputs:Record<string,Artifact>;summary:Record<string,unknown>};
@@ -41,6 +42,7 @@ function artifactModel(a:Artifact){
 function artifactDescription(a:Artifact){
  const table=artifactData(a);
  if(table)return table.rows.length+' rows × '+table.columns.length+' columns';
+ const iq=iqArtifactDescription(a.kind,a.value);if(iq)return iq;
  if(Array.isArray(a.value))return a.value.length+' values';
  if(object(a.value)){
   const n=Object.keys(a.value as Record<string,unknown>).length;
@@ -58,7 +60,8 @@ function ArtifactView({name,a,nodeId,onAttach}:{name:string;a:Artifact;nodeId:st
    <span>{expanded?'−':'+'} <b>{name}</b><small>{a.kind}</small></span><span>{artifactDescription(a)}</span>
   </button>
   {expanded&&<div className="graph-artifact-body">
-   {data?<><div className="graph-table-wrap"><table><thead><tr>{data.columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{data.rows.slice(0,MAX_PREVIEW_ROWS).map((r,i)=><tr key={i}>{r.map((v,k)=><td key={k}>{display(v)}</td>)}</tr>)}</tbody></table></div><p>Preview: {Math.min(MAX_PREVIEW_ROWS,data.rows.length)} / {data.rows.length} rows. Export contains all rows and full precision.</p></>:<><pre>{preview.length>16000?preview.slice(0,16000)+'\n… (preview truncated)':preview}</pre>{preview.length>16000&&<p>Export the artifact to inspect the complete value.</p>}</>}
+   <IQArtifact kind={a.kind} value={a.value} base={base}/>
+   {data?<><div className="graph-table-wrap"><table><thead><tr>{data.columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{data.rows.slice(0,MAX_PREVIEW_ROWS).map((r,i)=><tr key={i}>{r.map((v,k)=><td key={k}>{display(v)}</td>)}</tr>)}</tbody></table></div><p>Preview: {Math.min(MAX_PREVIEW_ROWS,data.rows.length)} / {data.rows.length} rows. Export contains all rows and full precision.</p></>:<>{iqArtifactDescription(a.kind,a.value)?<details className="graph-summary-details"><summary>Raw artifact preview (JSON)</summary><pre>{preview.length>16000?preview.slice(0,16000)+'\n… (preview truncated)':preview}</pre></details>:<pre>{preview.length>16000?preview.slice(0,16000)+'\n… (preview truncated)':preview}</pre>}{preview.length>16000&&<p>Export the artifact to inspect the complete value.</p>}</>}
    <div className="graph-export-actions">
     <button className="research-button" onClick={()=>saveFile(base+'.json',JSON.stringify(a,null,2))}><Download size={13}/> Export artifact JSON</button>
     {data&&<><button className="research-button" onClick={()=>saveFile(base+'-dataset.json',JSON.stringify(data,null,2))}><Download size={13}/> Export dataset JSON</button><button className="research-button" onClick={()=>saveFile(base+'-dataset.csv',exportDatasetCSV(data),'text/csv;charset=utf-8')}><Download size={13}/> Export dataset CSV</button></>}

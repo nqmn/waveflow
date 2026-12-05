@@ -1,6 +1,6 @@
-export type Domain = 'rf' | 'sensor' | 'ml' | 'control';
+export type Domain = 'rf' | 'sensor' | 'ml' | 'control' | 'iq' | 'reference';
 export type Port = { id: string; label: string; domain: Domain; dir: 'in'|'out' };
-export type Kind = 'ap'|'ris'|'ue'|'wall'|'rf-source'|'amp'|'filter'|'attenuator'|'rf-receiver'|'lidar'|'camera'|'radar'|'human'|'features'|'ml'|'controller'|'data-input'|'dataset-generator'|'ml-predictor'|'prediction-output'|'beam-sweep'|'codebook'|'phase-controller'|'rf-metrics'|'waveform-analysis'|'path-selection'|'rf-analysis'|'measurement-replay'|'measurement-analysis'|'quantization-analysis'|'lidar-study-source'|'lidar-study-detector'|'lidar-study-evaluation'|'isac-trajectory'|'isac-lidar-series'|'isac-radar-series'|'isac-codebook-evaluation'|'multiuser-scene'|'multiuser-channel'|'multiuser-gnn'|'research-dataset'|'beam-ranking-model'|'pedestrian-phase-model'|'csi-policy'|'control-delay';
+export type Kind = 'ap'|'ris'|'ue'|'wall'|'rf-source'|'amp'|'filter'|'attenuator'|'rf-receiver'|'lidar'|'camera'|'radar'|'human'|'features'|'ml'|'controller'|'data-input'|'dataset-generator'|'ml-predictor'|'prediction-output'|'beam-sweep'|'codebook'|'phase-controller'|'rf-metrics'|'waveform-analysis'|'path-selection'|'rf-analysis'|'measurement-replay'|'measurement-analysis'|'quantization-analysis'|'lidar-study-source'|'lidar-study-detector'|'lidar-study-evaluation'|'isac-trajectory'|'isac-lidar-series'|'isac-radar-series'|'isac-codebook-evaluation'|'multiuser-scene'|'multiuser-channel'|'multiuser-gnn'|'research-dataset'|'beam-ranking-model'|'pedestrian-phase-model'|'csi-policy'|'control-delay'|'iq-tx'|'iq-channel'|'iq-ris'|'iq-gain'|'iq-filter'|'iq-noise'|'iq-combine'|'iq-rx';
 export type Params = Record<string, string|number|boolean>;
 export interface Component { id:string; type:Kind; name:string; x:number; y:number; z:number; dx:number; dy:number; params:Params }
 export interface Link { id:string; source:string; target:string; sourceHandle:string; targetHandle:string }
@@ -105,13 +105,21 @@ export interface Settings { engine:'lightris'|'simris'; seed:number; sweepAlgori
 export interface Entry { type:Kind; label:string; group:string; initials:string; description:string; params:Params; ports:Port[]; planned?:boolean }
 const input=(domain:Domain,label:string=domain,id=domain+'-in'):Port=>({id,label,domain,dir:'in'});
 const output=(domain:Domain,label:string=domain,id=domain+'-out'):Port=>({id,label,domain,dir:'out'});
-export const COLORS:Record<Domain,string>={rf:'#1686ac',sensor:'#c78d29',ml:'#905ad8',control:'#189b83'};
+export const COLORS:Record<Domain,string>={rf:'#1686ac',sensor:'#c78d29',ml:'#905ad8',control:'#189b83',iq:'#df647e',reference:'#8a8ea0'};
 export const CATALOG:Entry[]=[
  {type:'ap',label:'Access Point',group:'Wireless network',initials:'TX',description:'Wireless RF source',params:{freqGHz:5.8,powerDbm:20,bandwidthMHz:20},ports:[output('rf','RF out')]},
  {type:'ris',label:'Passive RIS',group:'Wireless network',initials:'RIS',description:'Configurable reflecting surface',params:{freqGHz:5.8,arraySize:16,bits:2,maxAngle:90,normalAngle:0},ports:[input('rf','RF in'),input('control','Phase'),output('rf','RF out')]},
  {type:'ue',label:'User Equipment',group:'Wireless network',initials:'RX',description:'Receiver / terminal',params:{noiseFigureDb:5},ports:[input('rf','RF in'),output('sensor','Metrics')]},
  {type:'wall',label:'Wall / obstacle',group:'Environment',initials:'W',description:'Environment obstruction',params:{endX:6,endY:4,attenuationDb:20},ports:[]},
  {type:'human',label:'Human target',group:'Environment',initials:'H',description:'Synthetic moving target',params:{height:1.7},ports:[]},
+ {type:'iq-tx',label:'Baseband I/Q transmitter',group:'Baseband I/Q',initials:'TX',description:'Seeded modulated complex envelope and pilot reference',params:{waveform:'qpsk',freqGHz:5.8,sampleRateMHz:1,powerDbm:20,payloadSymbols:128,pilotSymbols:16,subcarriers:64,cpSamples:16,ofdmSymbols:4},ports:[output('iq','I/Q out'),output('reference','Reference','ref-out')]},
+ {type:'iq-channel',label:'I/Q free-space path',group:'Baseband I/Q',initials:'PATH',description:'Geometric direct path with complex phase and loss',params:{receiverId:'RX1',delayMode:'aligned'},ports:[input('iq','I/Q in'),output('iq','I/Q out')]},
+ {type:'iq-ris',label:'I/Q passive RIS',group:'Baseband I/Q',initials:'RIS',description:'Quantized reflecting path with coherent field sum',params:{receiverId:'RX1',arraySize:8,bits:1,spacingLambda:.5,normalAngle:180,mode:'focus',uniformState:0,phaseStates:'[]',efficiency:1,delayMode:'aligned'},ports:[input('iq','I/Q in'),input('control','Beam cmd'),output('iq','I/Q out')]},
+ {type:'iq-gain',label:'I/Q gain / loss',group:'Baseband I/Q',initials:'GAIN',description:'Apply complex-envelope amplitude gain',params:{gainDb:10},ports:[input('iq','I/Q in'),output('iq','I/Q out')]},
+ {type:'iq-filter',label:'I/Q FIR filter',group:'Baseband I/Q',initials:'FIR',description:'Causal finite impulse response with complex taps',params:{taps:'[[1,0],[0.2,0]]'},ports:[input('iq','I/Q in'),output('iq','I/Q out')]},
+ {type:'iq-noise',label:'I/Q additive noise',group:'Baseband I/Q',initials:'NOISE',description:'Seeded complex Gaussian noise',params:{noiseDbm:-95},ports:[input('iq','I/Q in'),output('iq','I/Q out')]},
+ {type:'iq-combine',label:'I/Q coherent combiner',group:'Baseband I/Q',initials:'SUM',description:'Complex sum of compatible frames',params:{},ports:[input('iq','I/Q in'),output('iq','I/Q out')]},
+ {type:'iq-rx',label:'Baseband I/Q receiver',group:'Baseband I/Q',initials:'RX',description:'Pilot CSI, equalized symbols and payload error metrics',params:{},ports:[input('iq','I/Q in'),input('reference','Reference','ref-in'),output('sensor','Metrics'),output('sensor','Rows','data-out')]},
  {type:'rf-source',label:'RF Source',group:'RF chain',initials:'SRC',description:'RF cascade source',params:{freqGHz:5.8,powerDbm:0},ports:[output('rf','RF out')]},
  {type:'amp',label:'Amplifier / LNA',group:'RF chain',initials:'AMP',description:'Gain and noise figure',params:{gainDb:15,noiseFigureDb:2},ports:[input('rf','RF in'),output('rf','RF out')]},
  {type:'filter',label:'RF Filter',group:'RF chain',initials:'BPF',description:'Frequency-independent example stage',params:{gainDb:-2,noiseFigureDb:2},ports:[input('rf','RF in'),output('rf','RF out')]},
@@ -163,7 +171,31 @@ export function makeLink(source:string,target:string,sourceHandle='rf-out',targe
 export const blank=():Project=>({version:1,name:'Untitled project',nodes:[],edges:[],settings:{...settings}});
 export function preset(key:string):Project{
  const p=blank();
- if(key==='component-graph'){
+ if(key==='iq-ris'){
+ p.name='Baseband I/Q · 1-bit RIS';
+ p.nodes=[
+  {...createComponent('iq-tx','TX1',0,0,30,165),z:1},
+  createComponent('iq-channel','PATH1',0,0,250,20),
+  {...createComponent('iq-ris','RIS1',4,0,250,330),z:1},
+  createComponent('iq-combine','SUM1',0,0,480,20),
+  createComponent('iq-noise','NOISE1',0,0,700,20),
+  {...createComponent('iq-rx','RX1',0,4,920,165),z:1}
+ ];
+ p.edges=[makeLink('TX1','PATH1','iq-out','iq-in'),makeLink('TX1','RIS1','iq-out','iq-in'),
+  makeLink('PATH1','SUM1','iq-out','iq-in'),makeLink('RIS1','SUM1','iq-out','iq-in'),
+  makeLink('SUM1','NOISE1','iq-out','iq-in'),makeLink('NOISE1','RX1','iq-out','iq-in'),
+  makeLink('TX1','RX1','ref-out','ref-in')];
+ }else if(key==='iq-ofdm'){
+ p.name='Baseband I/Q · OFDM chain';
+ p.nodes=[
+  {...createComponent('iq-tx','TX1',0,0,30,170,{waveform:'ofdm-qpsk',powerDbm:-30}),z:1},
+  createComponent('iq-gain','GAIN1',0,0,250,20),
+  createComponent('iq-filter','FIR1',0,0,470,20),
+  createComponent('iq-noise','NOISE1',0,0,690,20,{noiseDbm:-65}),
+  {...createComponent('iq-rx','RX1',0,4,910,170),z:1}
+ ];
+ p.edges=[...p.nodes.slice(1).map((n,i)=>makeLink(p.nodes[i].id,n.id,'iq-out','iq-in')),makeLink('TX1','RX1','ref-out','ref-in')];
+ }else if(key==='component-graph'){
  p.name='Component graph · RF steering';
  p.nodes=[
   createComponent('codebook','CB1',0,0,30,30,{startDeg:0,stopDeg:90,stepDeg:15}),
@@ -249,6 +281,9 @@ export function preset(key:string):Project{
  }
  return p;
 }
+export function linkDomain(p:Project,edge:Link):Domain|undefined{
+ const n=p.nodes.find(node=>node.id===edge.source);return n?catalog(n.type).ports.find(port=>port.dir==='out'&&port.id===edge.sourceHandle)?.domain:undefined;
+}
 export function validConnection(p:Project,c:{source?:string|null;target?:string|null;sourceHandle?:string|null;targetHandle?:string|null},exclude?:string):boolean{
  if(!c.source||!c.target||c.source===c.target)return false;
  const a=p.nodes.find(n=>n.id===c.source), b=p.nodes.find(n=>n.id===c.target);
@@ -257,7 +292,7 @@ export function validConnection(p:Project,c:{source?:string|null;target?:string|
  const inp=catalog(b.type).ports.find(port=>port.id===c.targetHandle&&port.dir==='in');
  if(!out||!inp||out.domain!==inp.domain)return false;
  if(p.edges.some(e=>e.id!==exclude&&e.source===c.source&&e.target===c.target&&e.sourceHandle===c.sourceHandle&&e.targetHandle===c.targetHandle))return false;
- const multiple=(b.type==='ue'&&inp.id==='rf-in')||(b.type==='features'&&inp.id==='sensor-in')||(['rf-metrics','lidar-study-evaluation','isac-codebook-evaluation','multiuser-scene'].includes(b.type)&&inp.id==='sensor-in');
+ const multiple=(b.type==='iq-combine'&&inp.id==='iq-in')||(b.type==='ue'&&inp.id==='rf-in')||(b.type==='features'&&inp.id==='sensor-in')||(['rf-metrics','lidar-study-evaluation','isac-codebook-evaluation','multiuser-scene'].includes(b.type)&&inp.id==='sensor-in');
  if(!multiple&&p.edges.some(e=>e.id!==exclude&&e.target===c.target&&e.targetHandle===c.targetHandle))return false;
  // Only incoming control-delay edges break dependencies between ticks.
  // Validate every instantaneous path, even when importing edges in any order.

@@ -9,16 +9,17 @@ export function asPoints(data:unknown):Datum[]{
   return {x:i,y:NaN};
  }).filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.y));
 }
-export function Plot({data,title,xLabel,yLabel,scatter=false}:{data:Datum[];title:string;xLabel:string;yLabel:string;scatter?:boolean}){
+export function Plot({data,title,xLabel,yLabel,scatter=false,equalAxes=false}:{data:Datum[];title:string;xLabel:string;yLabel:string;scatter?:boolean;equalAxes?:boolean}){
  if(!data.length)return <div className="empty-state">Run a simulation to view {title.toLowerCase()}.</div>
- const w=600,h=195,pad={l:59,r:20,t:13,b:38};
+ const w=equalAxes?340:600,h=equalAxes?340:195,pad=equalAxes?{l:48,r:10,t:10,b:48}:{l:59,r:20,t:13,b:38};
  const xs=data.map(v=>v.x),ys=data.map(v=>v.y);
  let loX=Math.min(...xs),hiX=Math.max(...xs),loY=Math.min(...ys),hiY=Math.max(...ys);if(loX===hiX){loX-=1;hiX+=1}if(loY===hiY){loY-=1;hiY+=1}
+ if(equalAxes){const extent=Math.max(...xs.map(Math.abs),...ys.map(Math.abs))*1.05||1;loX=loY=-extent;hiX=hiY=extent;}
  const fx=(v:number)=>pad.l+(v-loX)/(hiX-loX)*(w-pad.l-pad.r),fy=(v:number)=>pad.t+(hiY-v)/(hiY-loY)*(h-pad.t-pad.b);
  const tick=(v:number)=>Math.abs(v)>=1e5||Math.abs(v)>0&&Math.abs(v)<.001?v.toExponential(1):Number(v.toPrecision(4)).toString();
  return <div className="plot"><div className="plot-title">{title}</div><svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={title}>
  {Array.from({length:5},(_,i)=>i).map(i=>{const t=i/4;const xx=fx(loX+t*(hiX-loX)),yy=fy(loY+t*(hiY-loY));return <g key={i}><line x1={xx} x2={xx} y1={pad.t} y2={h-pad.b} className="plot-grid"/><line y1={yy} y2={yy} x1={pad.l} x2={w-pad.r} className="plot-grid"/><text x={xx} y={h-pad.b+15} className="plot-tick" textAnchor="middle">{tick(loX+t*(hiX-loX))}</text><text x={pad.l-5} y={yy+3} className="plot-tick" textAnchor="end">{tick(loY+t*(hiY-loY))}</text></g>})}
- {scatter?data.map((p,i)=><circle key={i} cx={fx(p.x)} cy={fy(p.y)} r={2.4} fill="#24a8ba" opacity=".7"/>):<path d={data.map((p,i)=>`${i?'L':'M'}${fx(p.x)},${fy(p.y)}`).join(' ')} fill="none" stroke="#24a8ba" strokeWidth="1.9" strokeLinejoin="round"/>}
+ {scatter||data.length===1?data.map((p,i)=><circle key={i} cx={fx(p.x)} cy={fy(p.y)} r={2.4} fill="#24a8ba" opacity=".7"/>):<path d={data.map((p,i)=>`${i?'L':'M'}${fx(p.x)},${fy(p.y)}`).join(' ')} fill="none" stroke="#24a8ba" strokeWidth="1.9" strokeLinejoin="round"/>}
  <text x={(pad.l+w-pad.r)/2} y={h-5} textAnchor="middle" className="plot-tick">{xLabel}</text><text transform={`translate(13 ${(pad.t+h-pad.b)/2}) rotate(-90)`} textAnchor="middle" className="plot-tick">{yLabel}</text>
  </svg></div>
 }
