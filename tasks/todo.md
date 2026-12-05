@@ -3126,3 +3126,27 @@ Change budget: Studio CSS, one presentation attribute, existing compiled bundle,
 - All 12 Guided Wizard cases and the 390px wizard regression passed. Johari still retains its expected published BER discrepancy; a passing browser test is not a passing physical benchmark.
 - Mounted browser smoke passed all five checks including prefixed API, lazy 3D assets and Classic. Focused Studio API/prefix/installer regression: 34 passed, one existing pytest deprecation warning.
 - No backend, model, graph coordinate, deployment or public API change. Vite still warns about the existing large JS chunks. Main/production deployment was not touched; the compact desktop CAD layout remains horizontal below 650px, as before.
+
+## Task: Mandatory Studio web login and administrator access management
+Mode: Standard
+Risk: High (authentication and authorization boundary)
+Confidence: Guarded (local regression, packaging and browser evidence pass; real HTTPS deployment remains unverified)
+Operational risk: Contained / Partial
+Affected: Flask web entry points, Studio and Classic API authorization, local bundled assets, private SQLite account database, installer, tests, CI and documentation.
+Consumers: All web users, including local Studio users. Native CLI and RF/ML simulation interfaces are unchanged.
+Rollback plan: Stop the new service and revert the feature commit if necessary; retain the private access database. Do not expose the pre-authentication service to the network.
+[A: Fresh installation only. One initial OS-provisioned administrator, no public registration or password reset, no Basic Auth or anonymous application mode. Admin enables/disables accounts and resets passwords; this controls access to a shared trusted-user workspace, not tenant isolation. The production installer requires an existing HTTPS vhost.]
+
+### Steps
+- [x] Inspect the full web route/API surface, Studio shell, Classic, installer and package build.
+- [x] Implement mandatory credential and session verification, admin-only account management, request verification and sign-in UI.
+- [x] Integrate clean installer bootstrap, bundled assets, authenticated tests and automation.
+- [x] Verify full suite, browser workflows, mounted routing, wheel and installer health probe.
+- [x] Update README, installation and Studio guides, five screenshots, test inventory and GitHub Actions configuration; prepare feature-branch commit only.
+
+### Review
+- Full regression: 939 passed, 1 skipped, 2 existing pytest deprecation warnings. New dedicated auth suite covers 14 cases, and the installer suite covers 13.
+- Real Chromium access smoke passed (login, admin directory, regular user, reset/revocation and mobile). Prefixed Studio/Classic, API and lazy 3D smoke passed, as did the visual regression.
+- Production Vite/Classic build, wheel inclusion of auth files, bash syntax, unprivileged installer dry-run and actual Waitress health probe passed. App fails closed without a private bootstrapped database. No runtime third-party script is required by either UI.
+- Five current account screenshots captured, using disposable test identities. No real user credentials persisted in the repository.
+- New GitHub Actions workflow added; hosted CI and real root installation, TLS certificates, public ingress and independent penetration testing are not verified. No remote publication or target server changes performed.

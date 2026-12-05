@@ -11,7 +11,7 @@ from threading import Thread
 from playwright.sync_api import expect, sync_playwright
 from werkzeug.serving import make_server
 
-from app import create_app
+from studio_browser_auth import create_smoke_app, browser_sign_in
 
 
 def main():
@@ -23,7 +23,7 @@ def main():
     if args.screenshots:
         target.mkdir(parents=True, exist_ok=True)
 
-    server = make_server("127.0.0.1", 0, create_app(), threaded=True)
+    server = make_server("127.0.0.1", 0, create_smoke_app(), threaded=True)
     Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_port}/studio/"
     try:
@@ -35,7 +35,7 @@ def main():
             page = browser.new_page(viewport={"width": 1440, "height": 900})
             errors = []
             page.on("pageerror", lambda exc: errors.append(str(exc)))
-            page.goto(url)
+            browser_sign_in(page, url)
             page.locator(".react-flow__node").first.wait_for()
             assert page.locator(".react-flow__node").count() == 3
             assert page.locator(".react-flow__edge").count() == 2
@@ -126,7 +126,7 @@ def main():
             print("PASS wire insertion, undo/redo and dock", flush=True)
 
             reduced = browser.new_page(viewport={"width": 1024, "height": 768}, reduced_motion="reduce")
-            reduced.goto(url)
+            browser_sign_in(reduced, url)
             reduced.locator(".react-flow__node").first.wait_for()
             assert reduced.locator(".schematic").evaluate("el => getComputedStyle(el).animationName") == "none"
             assert reduced.locator(".simulation-ribbon button").first.evaluate("el => getComputedStyle(el).transitionDuration") == "0s"

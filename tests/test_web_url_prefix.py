@@ -9,6 +9,7 @@ from werkzeug.test import Client
 from werkzeug.wrappers import Response
 
 from app import create_app
+from web_auth_helpers import test_app, login
 
 
 class Page(HTMLParser):
@@ -34,7 +35,7 @@ class Page(HTMLParser):
 def _public_client(prefix, monkeypatch):
     """Simulate Apache ProxyPass: accept only the mount and strip it."""
     monkeypatch.setenv("WAVEFLOW_URL_PREFIX", prefix)
-    app = create_app()
+    app = test_app()
 
     def proxy(environ, start_response):
         path = environ["PATH_INFO"]
@@ -43,7 +44,16 @@ def _public_client(prefix, monkeypatch):
         environ["PATH_INFO"] = path[len(prefix):]
         return app(environ, start_response)
 
-    return Client(proxy, Response)
+    class AuthenticatedClient(Client):
+        csrf = None
+        def open(self, *args, **kwargs):
+            if self.csrf:
+                kwargs["headers"] = {**(kwargs.get("headers") or {}), "X-WaveFlow-CSRF": self.csrf}
+            return super().open(*args, **kwargs)
+
+    client = AuthenticatedClient(proxy, Response)
+    client.csrf = login(client, prefix)
+    return client
 
 
 @pytest.mark.parametrize("prefix", ["", "/waveflow", "/jtmk/waveflow"])

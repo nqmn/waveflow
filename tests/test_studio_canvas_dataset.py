@@ -14,7 +14,7 @@ import pytest
 
 pytest.importorskip("flask")
 pytest.importorskip("sklearn")
-from app import create_app
+from web_auth_helpers import test_app as create_app, signed_client
 
 
 def node(name, kind, x=0, y=0, z=0, **params):
@@ -60,7 +60,7 @@ def find(p, name):
 
 @pytest.fixture
 def client():
-    return create_app().test_client()
+    return signed_client(create_app())
 
 
 def post(client, p, action):

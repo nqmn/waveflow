@@ -19,12 +19,12 @@ def main():
     args = parser.parse_args()
     from playwright.sync_api import sync_playwright
     from werkzeug.serving import make_server
-    from app import create_app
+    from studio_browser_auth import create_smoke_app, browser_sign_in
 
     root = Path(__file__).resolve().parents[1]
     out = root / "docs" / "studio"
     assert (root / "app/static/studio/index.html").exists(), "Build Studio first"
-    server = make_server("127.0.0.1", 0, create_app())
+    server = make_server("127.0.0.1", 0, create_smoke_app())
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as pw, TemporaryDirectory() as temp:
@@ -35,7 +35,7 @@ def main():
             page = browser.new_page(viewport={"width": 1600, "height": 1000}, device_scale_factor=1)
             errors = []
             page.on("pageerror", lambda exc: errors.append(str(exc)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/studio/")
+            browser_sign_in(page, f"http://127.0.0.1:{server.server_port}/studio/")
             page.locator(".react-flow__node").first.wait_for()
 
             def screenshot(name):
@@ -161,7 +161,9 @@ def main():
             event.value.save_as(str(saved))
             assert len(json.loads(saved.read_text())["nodes"]) == 5
             button("New", page.locator(".menubar")).click()
-            page.locator("input[type=file]").set_input_files(str(saved))
+            page.keyboard.press("Escape")
+            page.get_by_role("dialog").wait_for(state="hidden")
+            page.locator(".menubar input[type=file]").set_input_files(str(saved))
             page.wait_for_function("document.querySelectorAll('.react-flow__node').length === 5")
             print("PASS project export/import", flush=True)
             preset("indoor")

@@ -2,6 +2,52 @@
 
 An experimental browser workspace for designing, simulating and inspecting RIS-assisted wireless systems. Studio uses WaveFlow's existing Python runtime and is available on the feature branch, not the published 2.0 release.
 
+## Required sign-in and administrator access
+
+WaveFlow Studio uses one application login for Studio, Classic and their APIs.
+There is no anonymous web mode, Apache Basic Auth, public registration or
+self-service password reset. The application refuses to start if its private
+account database has not been bootstrapped.
+
+![WaveFlow login](studio/access/01-login.jpg)
+
+### Administrator
+
+1. The first administrator is created interactively by the installer or local
+   bootstrap command (see [installation guide](../INSTALL.md)).
+2. Sign in and click **Admin access** in Studio.
+3. Under **Add user**, enter the user's email and initial password
+   (12–128 characters). Deliver the password securely to the user.
+4. Use **Disable** to suspend access and revoke all of that user's sessions.
+   **Enable** restores access; it does not restore old sessions.
+5. Open **Reset password**, enter a new password and choose **Set password**.
+   The previous password and all existing sessions stop working. The
+   administrator can reset their own password but cannot disable the
+   administrator account. Resetting the administrator's password signs them out.
+
+![Administrator directory](studio/access/02-admin-directory.jpg)
+
+![Administrator-only password reset](studio/access/04-reset-password.jpg)
+
+### User
+
+Sign in with the assigned email and password, then use the simulation workspace.
+Normal users cannot access the administrator page or account-management API.
+Use **Sign out** to invalidate the current server-side session. There is no
+Forgot Password or Register link. If access is lost, contact the administrator.
+
+![Signed-in user workspace](studio/access/03-user-workspace.jpg)
+
+[Mobile sign-in](studio/access/05-mobile-login.jpg)
+
+Sessions expire after eight hours; passwords are salted PBKDF2-SHA256 hashes,
+and the private SQLite account database persists across restarts. Login attempts
+are rate-limited; repeated failures may temporarily block sign-in. For an
+expired session, save/export an open project before signing in again. The
+server rejects unauthenticated or invalid-CSRF API requests. Access management
+does not provide isolated per-user project storage or isolated Classic state;
+grant access only to trusted researchers.
+
 ## Studio appearance
 
 The refreshed workbench uses a cobalt header, compact metric cards, separated
@@ -39,19 +85,21 @@ such as Johari's two BER checks, is not treated as a pass.
 
 ![Guided Wizard workflow selection](studio/visual/05-guided-workflows.jpg)
 
-Browser regression: start Studio, install Playwright and Chromium, then run
+Browser regression: start a dedicated test Studio with an account, install Playwright and Chromium, then run (the harness prompts for test credentials)
 `python tools/studio_wizard_smoke.py http://127.0.0.1:5000/studio/`.
 
 ## 1. Start
 
 ```bash
-git clone -b feat/studio-visual-refresh https://github.com/nqmn/waveflow.git
+git clone -b feat/studio-access-management https://github.com/nqmn/waveflow.git
 cd waveflow
 pip install -e ".[web]"
-waveflow web
+mkdir -p ~/.waveflow && chmod 700 ~/.waveflow
+python -m app.auth bootstrap --db ~/.waveflow/access.sqlite3
+WAVEFLOW_AUTH_SECURE_COOKIE=0 waveflow web
 ```
 
-Open [http://127.0.0.1:5000/studio/](http://127.0.0.1:5000/studio/). The original CLI (`waveflow`, `waveflow ui`) and legacy web GUI (`/`) still work. Use Studio on your local computer; it is not an authenticated multi-user service.
+Open [http://127.0.0.1:5000/studio/](http://127.0.0.1:5000/studio/) and sign in. The original CLI (`waveflow`, `waveflow ui`) is unchanged; the Classic web GUI requires the same login. The local HTTP cookie option is for loopback-only development, not server deployment. For public HTTPS use the [installer](../INSTALL.md).
 
 ## 2. Build a project
 

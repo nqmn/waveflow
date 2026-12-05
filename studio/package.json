@@ -1,1 +1,28 @@
-{"name":"waveflow-studio","private":true,"version":"2.1.0","type":"module","scripts":{"dev":"vite","build":"tsc --noEmit && vite build","typecheck":"tsc --noEmit"},"dependencies":{"@xyflow/react":"^12.10.0","lucide-react":"^0.468.0","react":"^19.0.0","react-dom":"^19.0.0","three":"^0.180.0"},"devDependencies":{"@types/react":"^19.0.0","@types/react-dom":"^19.0.0","@types/three":"^0.180.0","@vitejs/plugin-react":"^4.4.1","typescript":"^5.8.3","vite":"^6.3.5"}}
+{
+  "name": "waveflow-studio",
+  "private": true,
+  "version": "2.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build && npm run build:classic",
+    "typecheck": "tsc --noEmit",
+    "build:classic": "tailwindcss -i src/classic-tailwind.css -o ../app/static/classic.css --content \"../app/web/templates.py,../app/web/bp.py,../app/static/app.js\" --minify"
+  },
+  "dependencies": {
+    "@xyflow/react": "^12.10.0",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.180.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "3.4.17",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

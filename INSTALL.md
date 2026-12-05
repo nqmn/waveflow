@@ -2,82 +2,85 @@
 
 ## One-click Ubuntu Server installation (Apache)
 
-For Ubuntu 22.04 or 24.04 LTS with systemd, use the server installer from the
-current Studio feature branch. It installs the bundled Studio, CLI, RF engines,
-reference catalog, scikit-learn predictor and dataset/CSI workflows in a Python
-virtual environment; Node.js is not required.
+For a new Ubuntu 22.04 or 24.04 LTS server with systemd and an existing Apache
+HTTPS virtual host, use the installer from the current Studio feature branch.
+The bundled frontend only requires Python at deployment; Node.js is needed
+only when rebuilding the frontend.
 
 ```bash
-# Download the installer; inspect or dry-run it before executing as root.
-curl -fsSL https://raw.githubusercontent.com/nqmn/waveflow/feat/studio-guided-wizard/setup.sh -o waveflow-setup.sh
+# Download and inspect the script before running as root.
+curl -fsSL https://raw.githubusercontent.com/nqmn/waveflow/feat/studio-access-management/setup.sh -o waveflow-setup.sh
 bash waveflow-setup.sh --dry-run
 sudo bash waveflow-setup.sh
 ```
 
-If already in a checkout containing the installer, just run `sudo bash setup.sh`.
-On first installation enter a password for the default `waveflowadmin` account.
-The default public URL is **https://jtmk.puo.edu.my/waveflow/** (redirects to
-`/waveflow/studio/`); the Classic UI is at `/waveflow/classic/`.
+On first installation, enter the initial administrator email and a password
+(12–128 characters) interactively. There are no built-in default credentials.
+If the administrator email is already known:
+
+```bash
+sudo bash setup.sh --host jtmk.puo.edu.my --port 5056 --admin-email admin@your-institution.edu.my
+```
+
+Use the actual authorized administrator's email when installing. After setup,
+open **https://jtmk.puo.edu.my/waveflow/**, sign in and use **Admin access** to
+create ordinary user accounts. No public registration/password reset and no
+Apache Basic Auth or unauthenticated web fallback are available.
 
 | Setting | Default |
 |---|---|
-| Repository branch | `feat/studio-guided-wizard` |
-| Read-only application and virtual environment | `/opt/waveflow`, `/opt/waveflow/.venv` |
-| Service/state user | `waveflow` (no interactive login) |
-| Persistent service state | `/var/lib/waveflow` |
+| Repository branch | `feat/studio-access-management` |
+| Read-only application and venv | `/opt/waveflow`, `/opt/waveflow/.venv` |
+| Service account | `waveflow` (no interactive login) |
+| Persistent state | `/var/lib/waveflow` |
+| Private account/session database | `/var/lib/waveflow/access.sqlite3` (0600) |
 | systemd service | `waveflow.service` |
 | Internal bind | `127.0.0.1:5056` |
 | Apache configuration | `/etc/apache2/conf-available/waveflow.conf` |
-| Password file | `/etc/apache2/waveflow.htpasswd` |
+| Web access | HTTPS only, application session cookie |
 
-Apache strips the `/waveflow` prefix before proxying; the service sets
-`WAVEFLOW_URL_PREFIX=/waveflow` so the generated HTML, frontend assets and APIs
-remain inside that path. The installer enables only the necessary modules and
-its own path-specific configuration (inherited by Apache virtual hosts), checks
-potential route/port conflicts, validates the Apache configuration before
-reloading it, runs the built-in physics suite, and checks Studio assets and the
-reference API. It does not overwrite DocumentRoot, existing vhost files, or
-unmanaged configuration. The application process is not exposed on a LAN port.
+Apache strips the `/waveflow` prefix before proxying and rejects raw HTTP
+(or the existing vhost redirects to HTTPS). WaveFlow generates all links,
+forms, assets and API URLs under `WAVEFLOW_URL_PREFIX=/waveflow`. The service
+explicitly configures `WAVEFLOW_AUTH_DB` and Secure cookies. The installer
+checks route/port conflicts, application login, protected Studio/Classic
+routes and APIs, compiled assets, and Apache configuration. It does not change
+DocumentRoot or other vhosts, provision DNS/TLS certificates, or expose a LAN
+service port.
 
-Existing DNS, HTTPS certificate and HTTPS-enabled vhost are prerequisites for
-remote HTTPS access; the installer does not replace or provision them. The
-Apache password gate restricts access but **does not make Studio a multi-tenant
-service**: the original Classic runtime/state is shared. Offer access only to
-trusted researchers or staff; do not use this as anonymous public hosting.
-
-Custom hostname/port or an explicit initial username:
-
-```bash
-sudo bash setup.sh --host jtmk.puo.edu.my --port 5056 --user waveflowadmin
-```
-
-If Apache receives HTTP only from a trusted HTTPS-terminating reverse proxy
-(e.g. a privately configured tunnel), use `--allow-http` explicitly. Basic Auth
-is not encrypted over raw HTTP; do not use that option on an untrusted network.
-The default profile contains the Studio scikit-learn ML predictor; native
-PyTorch/CV pipelines, MATLAB, GPU support and external measured datasets are
-optional, not silently installed.
+The account database stores salted password hashes, revocable server-side
+sessions and login-attempt counters, not plaintext passwords. Keep it private,
+back it up securely and never commit it to Git. Required authentication
+restricts access to trusted users; it does not provide tenant isolation or
+separate server-side project storage. The Classic runtime remains shared.
 
 ### Verification and operations
 
 ```bash
 sudo systemctl status waveflow
 sudo journalctl -u waveflow -f
-sudo systemctl restart waveflow
 sudo apache2ctl configtest
-# Add/change an authorized Apache Basic Auth user (interactive password):
-sudo htpasswd -B /etc/apache2/waveflow.htpasswd waveflowadmin
+sudo systemctl restart waveflow
 ```
 
-Check the authenticated HTTPS URL in your browser, create a wizard project and
-run a reference experiment. The installer checks the local backend and the
-unauthenticated Apache route (401/403 or existing HTTPS redirect); it cannot
-prove that public DNS, certificate, or client authentication works from a
-remote network. Existing credentials, state and checked-out revision are
-preserved on rerun; this is not an unattended upgrade command. Review a new
-revision and back up `/var/lib/waveflow` before upgrading manually.
+In the browser, verify the actual HTTPS URL, log in, create a test account,
+check that the account cannot open Admin access, run a simulation, reset its
+password and confirm the old session is rejected. Only the initial admin is
+created at installation; all normal account administration is through Studio.
+Reruns retain accounts and state, and refuse unexpected configuration changes.
+No privileged installation on a real server is implied by local tests.
 
-To remove remote access without deleting projects or credentials:
+If the sole administrator forgets their password, a trusted OS administrator
+can perform an interactive, offline maintenance action (no web reset route):
+
+```bash
+sudo -u waveflow -- /opt/waveflow/.venv/bin/python -m app.auth reset-admin --db /var/lib/waveflow/access.sqlite3
+```
+
+The reset revokes existing admin sessions. Do not expose this command to users
+or automation accepting untrusted input.
+
+To detach remote access without deleting accounts or data:
 
 ```bash
 sudo a2disconf waveflow
@@ -85,10 +88,10 @@ sudo apache2ctl configtest && sudo systemctl reload apache2
 sudo systemctl disable --now waveflow
 ```
 
-On a failed first installation, the script automatically removes only the
-Apache configuration and unit created during that run, retaining the checkout,
-passwords and state for diagnosis/retry. Ubuntu packages and enabled Apache
-modules are intentionally not removed, since other sites may use them.
+A failed first installation rolls back only the Apache configuration and service
+created during that execution, preserving the checkout, database and state.
+Review any new revision and back up `/var/lib/waveflow` before updating a server.
+The previous Apache password gate is not an alternate access path.
 
 ## Requirements
 
@@ -156,16 +159,22 @@ From the v2.1 source checkout, install the optional web dependencies:
 
 ```bash
 pip install -e ".[web]"
-waveflow web
+mkdir -p ~/.waveflow && chmod 700 ~/.waveflow
+# Bootstrap only once (interactive email and password).
+python -m app.auth bootstrap --db ~/.waveflow/access.sqlite3
+WAVEFLOW_AUTH_SECURE_COOKIE=0 waveflow web
 ```
 
 Then open `http://127.0.0.1:5000/studio/`. The old `waveflow --web` launcher continues to work, and the legacy web page is at `http://127.0.0.1:5000/`.
 
 ```bash
-waveflow web --port 8080
+WAVEFLOW_AUTH_SECURE_COOKIE=0 waveflow web --port 8080
 ```
 
-Studio is intended for local, trusted research use (the server binds to loopback by default). Do not expose it publicly without an appropriate authentication and deployment layer.
+Studio requires a bootstrapped private access database even on localhost. See
+[required sign-in and administrator access](docs/STUDIO.md#required-sign-in-and-administrator-access).
+For local HTTP only, explicitly set `WAVEFLOW_AUTH_SECURE_COOKIE=0` and keep
+the default loopback bind; use the HTTPS installer for network deployment.
 
 Bundled production assets are included so Node.js is not required to run Studio. For frontend development, use:
 

@@ -51,4 +51,7 @@ def create_app(net=None, controller=None, state_manager=None):
     from app.studio import bp as studio_bp
     app.register_blueprint(studio_bp)
 
+    from app.auth import init_auth
+    init_auth(app)
+
     return app

@@ -30,26 +30,30 @@ def test_default_jtmk_dry_run():
     assert 'WorkingDirectory=/var/lib/waveflow' in output
     assert '<Location "/waveflow/">' in output
     assert 'ProxyPass "http://127.0.0.1:5056/"' in output
-    assert 'Require valid-user' in output
+    assert 'Environment=WAVEFLOW_AUTH_DB=/var/lib/waveflow/access.sqlite3' in output
+    assert 'Environment=WAVEFLOW_AUTH_SECURE_COOKIE=1' in output
+    assert 'AuthType Basic' not in output
+    assert 'htpasswd' not in output
     assert 'Require expr "%{HTTPS} == \'on\'"' in output
     assert 'RedirectMatch 302 ^/waveflow$ /waveflow/' in output
     assert '\nDocumentRoot' not in output
 
 
-def test_explicit_trusted_http_and_custom_port():
-    result = invoke('--dry-run', '--host', 'jtmk.local', '--port', '5510', '--allow-http')
+def test_custom_admin_email_and_port():
+    result = invoke('--dry-run', '--host', 'jtmk.local', '--port', '5510',
+                    '--admin-email', 'admin@example.test')
     assert result.returncode == 0, result.stderr
     output = result.stdout
-    assert 'URL: http://jtmk.local/waveflow/' in output
+    assert 'URL: https://jtmk.local/waveflow/' in output
+    assert 'Administrator: admin@example.test' in output
     assert 'web --host 127.0.0.1 --port 5510' in output
     assert 'ProxyPass "http://127.0.0.1:5510/"' in output
-    assert 'Require valid-user' in output
-    assert 'Require expr' not in output
+    assert 'Require expr' in output
 
 
 @pytest.mark.parametrize('args', [('--port','65536'), ('--port','80'),
                                    ('--port','1;id'), ('--host','https://example.org'),
-                                   ('--host','example.org/elsewhere'), ('--user','bad:name'),
+                                   ('--host','example.org/elsewhere'), ('--admin-email','bad:name'), ('--allow-http',), ('--user','legacy'),
                                    ('--port',), ('--unknown',)])
 def test_invalid_inputs_fail_before_deployment(args):
     result = invoke('--dry-run', *args)

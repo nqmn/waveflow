@@ -6,10 +6,9 @@ INDEX_HTML = r"""<!DOCTYPE html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>RISNet v2.0 - Advanced Simulator</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/classic.css">
   <style>
-    body { font-family: 'Inter', sans-serif; }
+    body { font-family: Inter, system-ui, sans-serif; }
     input[type="range"] {
       -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
       border-radius: 5px; background: #d3d3d3; outline: none;
@@ -104,8 +103,8 @@ INDEX_HTML = r"""<!DOCTYPE html>
           <div class="flex justify-between items-center mb-3">
             <h3 class="font-bold text-gray-800">Add Nodes</h3>
             <div class="flex bg-gray-100 rounded-lg p-1">
-               <button onclick="switchTab('visual')" id="tab-visual" class="px-3 py-1 text-xs font-medium rounded-md bg-white shadow text-gray-800 transition">Visual</button>
-               <button onclick="switchTab('manual')" id="tab-manual" class="px-3 py-1 text-xs font-medium rounded-md text-gray-500 hover:text-gray-700 transition">Manual</button>
+               <button data-action="switchTab" data-value="visual" id="tab-visual" class="px-3 py-1 text-xs font-medium rounded-md bg-white shadow text-gray-800 transition">Visual</button>
+               <button data-action="switchTab" data-value="manual" id="tab-manual" class="px-3 py-1 text-xs font-medium rounded-md text-gray-500 hover:text-gray-700 transition">Manual</button>
             </div>
           </div>
 
@@ -114,17 +113,17 @@ INDEX_HTML = r"""<!DOCTYPE html>
             <p class="text-xs text-gray-600 mb-3">Drag icons to canvas:</p>
             <div class="flex gap-3 justify-around mb-2 p-3 bg-gray-50 rounded-lg">
               <!-- AP Icon -->
-              <div draggable="true" ondragstart="dragStart(event, 'ap')" class="cursor-move p-3 bg-blue-100 rounded-lg hover:bg-blue-200 transition text-center" title="Drag to add Access Point">
+              <div draggable="true" data-node-type="ap" class="cursor-move p-3 bg-blue-100 rounded-lg hover:bg-blue-200 transition text-center" title="Drag to add Access Point">
                 <div class="text-3xl">📡</div>
                 <div class="text-xs font-medium text-gray-700 mt-1">AP</div>
               </div>
               <!-- RIS Icon -->
-              <div draggable="true" ondragstart="dragStart(event, 'ris')" class="cursor-move p-3 bg-purple-100 rounded-lg hover:bg-purple-200 transition text-center" title="Drag to add RIS">
+              <div draggable="true" data-node-type="ris" class="cursor-move p-3 bg-purple-100 rounded-lg hover:bg-purple-200 transition text-center" title="Drag to add RIS">
                 <div class="text-3xl">🔷</div>
                 <div class="text-xs font-medium text-gray-700 mt-1">RIS</div>
               </div>
               <!-- UE Icon -->
-              <div draggable="true" ondragstart="dragStart(event, 'ue')" class="cursor-move p-3 bg-green-100 rounded-lg hover:bg-green-200 transition text-center" title="Drag to add User Equipment">
+              <div draggable="true" data-node-type="ue" class="cursor-move p-3 bg-green-100 rounded-lg hover:bg-green-200 transition text-center" title="Drag to add User Equipment">
                 <div class="text-3xl">📱</div>
                 <div class="text-xs font-medium text-gray-700 mt-1">UE</div>
               </div>
@@ -150,13 +149,13 @@ INDEX_HTML = r"""<!DOCTYPE html>
                   </div>
                 </div>
                 <div class="grid grid-cols-3 gap-2 pt-1">
-                  <button type="button" onclick="quickAddNode('ap')" class="text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium py-1 px-2 rounded">
+                  <button type="button" data-action="quickAddNode" data-value="ap" class="text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium py-1 px-2 rounded">
                     + AP
                   </button>
-                  <button type="button" onclick="quickAddNode('ris')" class="text-sm bg-purple-600 hover:bg-purple-700 text-white font-medium py-1 px-2 rounded">
+                  <button type="button" data-action="quickAddNode" data-value="ris" class="text-sm bg-purple-600 hover:bg-purple-700 text-white font-medium py-1 px-2 rounded">
                     + RIS
                   </button>
-                  <button type="button" onclick="quickAddNode('ue')" class="text-sm bg-green-600 hover:bg-green-700 text-white font-medium py-1 px-2 rounded">
+                  <button type="button" data-action="quickAddNode" data-value="ue" class="text-sm bg-green-600 hover:bg-green-700 text-white font-medium py-1 px-2 rounded">
                     + UE
                   </button>
                 </div>
@@ -168,10 +167,10 @@ INDEX_HTML = r"""<!DOCTYPE html>
         <!-- Environment Panel -->
         <div class="bg-white rounded-lg shadow-lg p-4 mb-4">
           <h3 class="font-bold text-gray-800 mb-3">Environment</h3>
-          <button onclick="addWall()" class="w-full bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg mb-2">
+          <button data-action="addWall" class="w-full bg-gray-600 hover:bg-gray-700 text-white font-medium py-2 px-4 rounded-lg mb-2">
             Add Wall
           </button>
-          <button onclick="clearWalls()" class="w-full bg-gray-400 hover:bg-gray-500 text-white font-medium py-2 px-4 rounded-lg">
+          <button data-action="clearWalls" class="w-full bg-gray-400 hover:bg-gray-500 text-white font-medium py-2 px-4 rounded-lg">
             Clear Walls
           </button>
           <div id="walls-list" class="mt-3 text-xs"></div>
@@ -185,10 +184,10 @@ INDEX_HTML = r"""<!DOCTYPE html>
             <input id="act_ris" placeholder="RIS name (optional)" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"/>
             <input id="act_ue" placeholder="UE name" class="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm"/>
             <div class="grid grid-cols-2 gap-2">
-              <button onclick="connect()" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 rounded-lg">Connect</button>
-              <button onclick="findPaths()" class="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 rounded-lg">Find Paths</button>
+              <button data-action="connect" class="bg-green-600 hover:bg-green-700 text-white font-medium py-2 rounded-lg">Connect</button>
+              <button data-action="findPaths" class="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 rounded-lg">Find Paths</button>
             </div>
-            <button onclick="sweep()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded-lg">Beam Sweep</button>
+            <button data-action="sweep" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 rounded-lg">Beam Sweep</button>
           </div>
         </div>
       </div>
@@ -254,7 +253,7 @@ INDEX_HTML = r"""<!DOCTYPE html>
                 <option value="">Choose a RIS...</option>
               </select>
             </div>
-            <button onclick="loadPhases()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg">
+            <button data-action="loadPhases" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2 px-4 rounded-lg">
               Load Phase Grid
             </button>
             <div id="phase-stats" class="text-xs bg-gray-50 p-3 rounded hidden">

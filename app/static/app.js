@@ -4,8 +4,13 @@
 
 // Flask supplies the fixed WSGI mount so API calls never escape the proxy path.
 const urlPrefix = document.querySelector('meta[name="waveflow-url-prefix"]')?.content || '';
-function apiFetch(path, options) {
-    return fetch(urlPrefix + path, options);
+async function apiFetch(path, options) {
+    const csrf = document.querySelector('meta[name="waveflow-csrf"]')?.content;
+    const headers = new Headers(options?.headers);
+    if (csrf) headers.set('X-WaveFlow-CSRF', csrf);
+    const response = await fetch(urlPrefix + path, {...options, headers});
+    if (csrf && response.status === 401) window.location.assign(urlPrefix + '/login');
+    return response;
 }
 
 // Global State
@@ -26,6 +31,15 @@ const scaleInput = document.getElementById('scale');
 // Initialization
 document.addEventListener('DOMContentLoaded', () => {
     console.log('RISNet Web Interface Loaded');
+    // Bind the fixed Classic controls without inline scripts. The authenticated
+    // workspace must not execute code downloaded from a third-party CDN.
+    const actions = {switchTab, quickAddNode, addWall, clearWalls, connect, findPaths, sweep, loadPhases};
+    document.querySelectorAll('[data-action]').forEach(button => {
+        button.addEventListener('click', () => actions[button.dataset.action]?.(button.dataset.value));
+    });
+    document.querySelectorAll('[data-node-type]').forEach(item => {
+        item.addEventListener('dragstart', event => dragStart(event, item.dataset.nodeType));
+    });
 
     // Initialize inputs
     if (scaleInput) {
@@ -231,12 +245,17 @@ async function findPaths() {
 
             // List paths
             const list = document.getElementById('paths-list');
-            list.innerHTML = state.paths.map((p, i) =>
-                `<div class="p-2 border-b hover:bg-gray-50">
-                    <strong>Path ${i + 1}:</strong> ${p.nodes.join(' → ')} 
-                    <span class="text-green-600">SNR: ${p.snr_dB.toFixed(2)} dB</span>
-                </div>`
-            ).join('');
+            list.replaceChildren(...state.paths.map((p, i) => {
+                const row = document.createElement('div');
+                row.className = 'p-2 border-b hover:bg-gray-50';
+                const title = document.createElement('strong');
+                title.textContent = `Path ${i + 1}:`;
+                const snr = document.createElement('span');
+                snr.className = 'text-green-600';
+                snr.textContent = `SNR: ${p.snr_dB.toFixed(2)} dB`;
+                row.append(title, ' ' + p.nodes.join(' → ') + ' ', snr);
+                return row;
+            }));
 
             logResult(`Found ${state.paths.length} paths`);
         }

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Access management · WaveFlow Studio</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='access.css') }}">
+</head><body class="admin-body">
+<header class="access-header"><div class="brand-lockup"><span class="signal-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h6l4-10 6 20 4-10h6"/></svg></span><span><strong>WaveFlow Studio</strong><small>ACCESS MANAGEMENT</small></span></div>
+<nav aria-label="Account navigation"><a href="{{ url_for('web.studio_index') }}">Open Studio</a><form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit">Sign out</button></form></nav></header>
+<main class="admin-main">
+<section class="admin-intro"><div><p class="eyebrow">ADMIN / WORKSPACE</p><h1>Access management</h1><p class="subtle">Manage who can sign in to WaveFlow Studio.</p></div><span class="admin-badge">{{ user.email }} · Administrator</span></section>
+{% for category, message in get_flashed_messages(with_categories=true) %}<div role="status" class="notice {{ category }}">{{ message }}</div>{% endfor %}
+<section class="stat-row" aria-label="Account overview"><article><span>All accounts</span><strong>{{ users|length }}</strong></article><article><span>Active accounts</span><strong>{{ active }}</strong></article><article><span>Disabled accounts</span><strong>{{ users|length - active }}</strong></article></section>
+<div class="admin-grid">
+<section class="surface"><h2>Add user</h2><p class="subtle">Create an account directly. No registration email is sent.</p>
+<form method="post" action="{{ url_for('auth.admin_access') }}" class="add-form"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="add">
+<label for="new-email">Email address</label><input id="new-email" type="email" name="email" autocomplete="off" maxlength="254" required placeholder="researcher@institution.edu.my">
+<label for="new-password">Initial password</label><input id="new-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
+<p class="field-hint">Use 12–128 characters; share it securely with the user.</p>
+<button class="primary" type="submit">Add account <span aria-hidden="true">+</span></button></form></section>
+<section class="surface directory"><h2>Account directory</h2><p class="subtle">Disable access or set a new password. Both actions revoke existing sessions.</p>
+<div class="table-scroll"><table><thead><tr><th>Email / role</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+{% for account in users %}<tr><td><strong>{{ account.email }}</strong><small>{{ "Administrator" if account.role == "admin" else "User" }}{% if account.id == user.id %} · You{% endif %}</small></td><td><span class="badge {{ 'active' if account.enabled else 'disabled' }}">{{ "Active" if account.enabled else "Disabled" }}</span></td><td><div class="row-actions">
+{% if account.role != "admin" %}<form method="post" action="{{ url_for('auth.admin_access') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="user_id" value="{{ account.id }}"><button type="submit" name="action" value="{{ 'disable' if account.enabled else 'enable' }}" class="{{ 'danger' if account.enabled else '' }}">{{ "Disable" if account.enabled else "Enable" }}</button></form>{% endif %}
+<details><summary>Reset password</summary><form method="post" action="{{ url_for('auth.admin_access') }}" class="reset-form"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="user_id" value="{{ account.id }}"><label for="password-{{ account.id }}">New password</label><input id="password-{{ account.id }}" type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="128"><button type="submit" name="action" value="reset">Set password</button></form></details>
+</div></td></tr>{% endfor %}
+</tbody></table></div></section></div>
+<p class="footnote">Access control restricts sign-in to trusted users; it does not provide separate user project storage or isolated Classic simulation state.</p>
+</main></body></html>

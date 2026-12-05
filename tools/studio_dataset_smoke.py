@@ -16,12 +16,12 @@ def main():
     parser.add_argument("--chromium")
     parser.add_argument("--screenshots", action="store_true")
     args = parser.parse_args()
-    from app import create_app
+    from studio_browser_auth import create_smoke_app, browser_sign_in
     from playwright.sync_api import sync_playwright, expect
     from werkzeug.serving import make_server
 
     out = Path(__file__).resolve().parents[1] / "docs/studio/dataset"
-    server = make_server("127.0.0.1", 0, create_app())
+    server = make_server("127.0.0.1", 0, create_smoke_app())
     Thread(target=server.serve_forever, daemon=True).start()
     try:
         with sync_playwright() as pw, TemporaryDirectory() as temp:
@@ -30,7 +30,7 @@ def main():
             page = browser.new_page(viewport={"width": 1600, "height": 1000}, device_scale_factor=1)
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
-            page.goto(f"http://127.0.0.1:{server.server_port}/studio/")
+            browser_sign_in(page, f"http://127.0.0.1:{server.server_port}/studio/")
             page.locator(".react-flow__node").first.wait_for()
             p = Path(temp)
 

@@ -16,6 +16,8 @@ def _run_web(net, controller, host="127.0.0.1", port=5000):
     from app.thread_safe_network import ThreadSafeController, ThreadSafeNetwork
     from waitress import serve as waitress_serve
 
+    from app.auth import require_secure_bind
+    require_secure_bind(host)
     net_safe = ThreadSafeNetwork(net)
     controller_safe = ThreadSafeController(controller)
 

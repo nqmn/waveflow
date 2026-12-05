@@ -20,6 +20,8 @@ def run_web(net, controller, host='127.0.0.1', port=5000):
     from app.thread_safe_network import ThreadSafeNetwork, ThreadSafeController
     from app.state_manager import WebStateManager
     import signal
+    from app.auth import require_secure_bind
+    require_secure_bind(host)
 
     # Wrap with thread-safe versions for concurrent web access
     net_safe = ThreadSafeNetwork(net)

@@ -2,7 +2,7 @@ import React,{useEffect,useMemo,useState} from 'react';
 import {BookOpen,CheckCircle2,ChevronRight,ChevronLeft,CircleAlert,ClipboardCheck,Database,Download,ExternalLink,FlaskConical,FolderOpen,LockKeyhole,Play,Search,X} from 'lucide-react';
 import {isMLAction,isMLDataset,datasetSourceLabel,datasetProvenance,exportDatasetCSV,suggestedDatasetConfig,rawCSIColumns,csiDatasetColumns,type MLDataset,type Project} from './model';
 import {PhaseGrid} from './Charts';
-import {appUrl} from './urls';
+import {apiFetch} from './urls';
 
 export type Evidence=Record<string,any>;
 export interface ReferenceSummary {
@@ -19,7 +19,7 @@ export const RESEARCH_ACTIONS=['single-beam','multi-select','cooperative','lidar
 export function actionLabel(a:string){return ({'single-beam':'Single-RIS beamforming','multi-select':'Multi-RIS selection','cooperative':'Cooperative phase alignment','lidar':'LiDAR localization','tracking':'Adaptive human tracking','ml-beam':'ML-assisted beamforming','phase-compare':'Phase quantization comparison','paper':'Published research validation','simris-reference':'SimRIS published-model validation','liu2024':'Liu et al. reference','vordonis2025':'Vordonis et al. reference','nazar-channel':'Nazar LiDAR–RIS channel','nazar-gnn':'Nazar multi-user GNN','deepsense':'DeepSense measured beams','zakeri-kd':'Lightweight knowledge distillation','sigma-isac':'SiGMA-inspired ISAC','jrdb-human':'JRDB human detection','csi-forecast':'Temporal CSI forecasting & RF policy','ml-train':'ML Predictor · training & holdout','ml-predict':'ML Predictor · frozen inference','ml-beam-evaluate':'ML Predictor · native RF evaluation','connect':'RIS connect','direct':'Direct link','cascade':'RF cascade','sweep':'Beam sweep'} as Record<string,string>)[a]??a}
 const strList=(v:unknown):string[]=>Array.isArray(v)?v.filter(x=>typeof x==='string'):typeof v==='string'?[v]:[];
 export async function getReferenceTemplate(id:string,signal?:AbortSignal):Promise<ReferenceTemplate>{
- const r=await fetch(appUrl('/studio/api/templates/'+encodeURIComponent(id)),{signal});
+ const r=await apiFetch('/studio/api/templates/'+encodeURIComponent(id),{signal});
  const body=await r.json();
  if(!r.ok||body.error||!body.template)throw Error(body.error||'Reference template unavailable');
  return body.template;
@@ -46,7 +46,7 @@ function CheckTable({checks,observed=false}:{checks:ReferenceCheck[];observed?:b
 }
 export function TemplateLibrary({onClose,onLoad,activeId}:{onClose:()=>void;onLoad:(t:ReferenceTemplate)=>void;activeId?:string}){
  const [list,setList]=useState<ReferenceSummary[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[query,setQuery]=useState(''),[selected,setSelected]=useState(activeId??''),[detail,setDetail]=useState<ReferenceTemplate|null>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState('');
- useEffect(()=>{let alive=true;fetch(appUrl('/studio/api/templates')).then(async r=>{let d=await r.json();if(!r.ok||d.error||!Array.isArray(d.templates))throw Error(d.error||'Unable to retrieve reference templates');return d.templates as ReferenceSummary[]}).then(templates=>{if(alive){setList(templates);setSelected(id=>templates.some(t=>t.id===id)?id:templates[0]?.id??'')}}).catch(e=>alive&&setError(String(e.message??e))).finally(()=>alive&&setLoading(false));return()=>{alive=false}},[]);
+ useEffect(()=>{let alive=true;apiFetch('/studio/api/templates').then(async r=>{let d=await r.json();if(!r.ok||d.error||!Array.isArray(d.templates))throw Error(d.error||'Unable to retrieve reference templates');return d.templates as ReferenceSummary[]}).then(templates=>{if(alive){setList(templates);setSelected(id=>templates.some(t=>t.id===id)?id:templates[0]?.id??'')}}).catch(e=>alive&&setError(String(e.message??e))).finally(()=>alive&&setLoading(false));return()=>{alive=false}},[]);
  useEffect(()=>{if(!selected)return;let alive=true;setDetail(null);setDetailError('');setDetailLoading(true);getReferenceTemplate(selected).then(t=>alive&&setDetail(t)).catch(e=>alive&&setDetailError(String(e.message??e))).finally(()=>alive&&setDetailLoading(false));return()=>{alive=false}},[selected]);
  useEffect(()=>{const event=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();onClose()}};window.addEventListener('keydown',event);return()=>window.removeEventListener('keydown',event)},[onClose]);
  const visible=list.filter(t=>[t.title,t.description,t.kind,t.action].join(' ').toLowerCase().includes(query.toLowerCase()));

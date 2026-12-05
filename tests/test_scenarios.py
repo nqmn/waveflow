@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from app import create_app
+from web_auth_helpers import test_app as create_app, signed_client
 from app.api import bp as api_bp_module
 from controller import RISController
 from core import RISNetwork
@@ -486,7 +486,7 @@ def test_api_connect_route_executes_via_shared_scenario_service(monkeypatch):
 
     monkeypatch.setattr(api_bp_module._scenario_service, "execute_connect", wrapped_execute_connect)
 
-    response = app.test_client().get("/api/connect?ap=ap1&ris=ris1&ue=ue1&angle=0")
+    response = signed_client(app).get("/api/connect?ap=ap1&ris=ris1&ue=ue1&angle=0")
 
     assert response.status_code == 200
     assert calls["count"] == 1
@@ -511,7 +511,7 @@ def test_api_sweep_route_executes_via_shared_scenario_service(monkeypatch):
 
     monkeypatch.setattr(api_bp_module._scenario_service, "execute_sweep", wrapped_execute_sweep)
 
-    response = app.test_client().get("/api/sweep?ap=ap1&ris=ris1&ue=ue1")
+    response = signed_client(app).get("/api/sweep?ap=ap1&ris=ris1&ue=ue1")
 
     assert response.status_code == 200
     assert calls["count"] == 1

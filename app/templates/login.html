@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · WaveFlow Studio</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='access.css') }}">
+</head>
+<body class="login-body">
+<main class="login-shell">
+<section class="login-brand" aria-label="WaveFlow Studio">
+<div class="brand-lockup"><span class="signal-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 16h6l4-10 6 20 4-10h6"/></svg></span><span><strong>WaveFlow Studio</strong><small>WIRELESS INTELLIGENCE WORKSPACE</small></span></div>
+<div class="hero-copy"><p class="eyebrow">RESEARCH WORKSPACE / 2.1</p><h1>Design the next wave.</h1><p>Model wireless systems, explore intelligent surfaces and turn simulations into reproducible research.</p></div>
+<svg class="signal-art" viewBox="0 0 440 180" fill="none" aria-hidden="true">
+  <path d="M16 91 C73 91 83 20 152 49 S224 144 294 105 S366 30 426 61"/>
+  <path d="M16 111 C73 111 83 40 152 69 S224 164 294 125 S366 50 426 81"/>
+  <path d="M16 71 C73 71 83 0 152 29 S224 124 294 85 S366 10 426 41"/>
+  <circle cx="152" cy="49" r="7"/><circle cx="294" cy="105" r="7"/><circle cx="426" cy="61" r="7"/>
+</svg>
+<div class="brand-footer">RF · RIS · Sensing · Machine learning</div>
+</section>
+<section class="login-panel">
+<div class="mobile-brand">WaveFlow Studio</div>
+<p class="eyebrow">AUTHORIZED ACCESS</p>
+<h2>Welcome back.</h2><p class="subtle">Sign in with the email and password issued by your administrator.</p>
+{% if error %}<div role="alert" class="notice error">{{ error }}</div>{% endif %}
+<form method="post" action="{{ url_for('auth.login') }}" class="login-form">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="username" required maxlength="254" placeholder="you@institution.edu.my">
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Enter your password">
+<button class="primary" type="submit">Sign in <span aria-hidden="true">→</span></button>
+</form>
+<p class="access-note">Accounts are managed by the administrator. Contact your administrator for access or password assistance.</p>
+</section>
+</main>
+</body></html>

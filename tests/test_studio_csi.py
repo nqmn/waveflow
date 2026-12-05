@@ -16,7 +16,7 @@ import pytest
 
 pytest.importorskip("flask")
 pytest.importorskip("sklearn")
-from app import create_app
+from web_auth_helpers import test_app as create_app, signed_client
 from risnet.channels.simris import evaluate_simris_los_reference
 
 
@@ -87,7 +87,7 @@ def _project(multi=False, human=False, **params):
 
 @pytest.fixture(scope="module")
 def client():
-    return create_app().test_client()
+    return signed_client(create_app())
 
 
 def _post(client, p, action, status=200):

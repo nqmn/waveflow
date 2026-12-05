@@ -466,3 +466,9 @@
   .studio .wizard-options button {transition:background-color var(--motion) var(--ease),border-color var(--motion) var(--ease),box-shadow var(--motion) var(--ease),transform var(--motion) var(--ease);}
   .studio .wizard-options button:hover:not(:disabled) {transform:translateY(-2px);box-shadow:var(--shadow);}
 }
+
+/* Account actions remain separate from simulation controls. */
+.session-actions{display:flex;align-items:center;gap:6px;border-left:1px solid #ffffff42;padding-left:9px;min-width:0}
+.session-email{max-width:145px;text-overflow:ellipsis;overflow:hidden;color:#dbe5ff;font-size:10px}
+.session-actions form{margin:0}
+@media(max-width:1200px){.session-email{display:none}}

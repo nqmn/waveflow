@@ -4,16 +4,15 @@ set -Eeuo pipefail
 
 HOST=jtmk.puo.edu.my
 PORT=5056
-ADMIN=waveflowadmin
-ALLOW_HTTP=0
+ADMIN=""
 DRY_RUN=0
 APP_DIR=/opt/waveflow
 STATE_DIR=/var/lib/waveflow
 SERVICE=/etc/systemd/system/waveflow.service
 CONF=/etc/apache2/conf-available/waveflow.conf
-AUTH=/etc/apache2/waveflow.htpasswd
+AUTH_DB="$STATE_DIR/access.sqlite3"
 REPO=https://github.com/nqmn/waveflow.git
-REF=feat/studio-guided-wizard
+REF=feat/studio-access-management
 PREFIX=/waveflow
 MARKER='# Managed by WaveFlow setup.sh'
 
@@ -22,14 +21,13 @@ usage() {
 Usage: sudo bash setup.sh [options]
 
 Installs WaveFlow Studio at https://jtmk.puo.edu.my/waveflow/ using Apache
-and a loopback-only systemd service. The first install prompts for an Apache
-Basic Auth password. Existing credentials and project/state files are preserved.
+and a loopback-only systemd service. The first install prompts for the initial
+administrator email and password. WaveFlow itself enforces all access.
 
 Options:
   --host HOST       Public hostname for the displayed URL (default jtmk.puo.edu.my)
   --port PORT       Internal loopback port (default 5056; 1024-65535)
-  --user USER       Initial Basic Auth username (default waveflowadmin)
-  --allow-http      Permit HTTP authentication (trusted network or HTTPS proxy ONLY)
+  --admin-email EMAIL  Initial administrator email (prompted if omitted)
   --dry-run         Print deployment plan/configuration without changing anything
   -h, --help        Show this help
 
@@ -41,15 +39,14 @@ fail() { printf 'WaveFlow setup: %s\n' "$*" >&2; exit 1; }
 log() { printf '\n[WaveFlow] %s\n' "$*"; }
 while (($#)); do
     case "$1" in
-        --host|--port|--user)
+        --host|--port|--admin-email)
             (($# >= 2)) || fail "Missing value for $1"
             case "$1" in
                 --host) HOST=$2 ;;
                 --port) PORT=$2 ;;
-                --user) ADMIN=$2 ;;
+                --admin-email) ADMIN=$2 ;;
             esac
             shift 2 ;;
-        --allow-http) ALLOW_HTTP=1; shift ;;
         --dry-run) DRY_RUN=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) fail "Unknown option: $1" ;;
@@ -57,7 +54,7 @@ while (($#)); do
 done
 [[ "$HOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]$ && "$HOST" != *..* ]] || fail 'Invalid hostname (no scheme, path or port).'
 [[ "$PORT" =~ ^[1-9][0-9]{3,4}$ ]] && (( PORT >= 1024 && PORT <= 65535 )) || fail 'Port must be 1024-65535.'
-[[ "$ADMIN" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]] || fail 'Invalid Basic Auth username.'
+[[ -z "$ADMIN" || "$ADMIN" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]+$ ]] || fail 'Invalid administrator email.'
 
 render_service() {
     cat <<EOF
@@ -75,6 +72,8 @@ StateDirectoryMode=0750
 WorkingDirectory=$STATE_DIR
 Environment=HOME=$STATE_DIR
 Environment=WAVEFLOW_URL_PREFIX=$PREFIX
+Environment=WAVEFLOW_AUTH_DB=$AUTH_DB
+Environment=WAVEFLOW_AUTH_SECURE_COOKIE=1
 Environment=PYTHONUNBUFFERED=1
 Environment=OMP_NUM_THREADS=2
 Environment=OPENBLAS_NUM_THREADS=2
@@ -100,29 +99,15 @@ RedirectMatch 302 ^${PREFIX}$ ${PREFIX}/
 <Location "${PREFIX}/">
     ProxyPass "http://127.0.0.1:${PORT}/" connectiontimeout=5 timeout=600
     ProxyPassReverse "http://127.0.0.1:${PORT}/"
-    AuthType Basic
-    AuthName "WaveFlow Studio"
-    AuthBasicProvider file
-    AuthUserFile "$AUTH"
+    # HTTPS only; application login and session verification are enforced by WaveFlow.
+    Require expr "%{HTTPS} == 'on'"
+</Location>
 EOF
-    if ((ALLOW_HTTP)); then
-        printf '    Require valid-user\n'
-    else
-        cat <<'EOF'
-    <RequireAll>
-        Require valid-user
-        Require expr "%{HTTPS} == 'on'"
-    </RequireAll>
-EOF
-    fi
-    printf '</Location>\n'
 }
 
-scheme=https
-if ((ALLOW_HTTP)); then scheme=http; fi
-URL="$scheme://$HOST$PREFIX/"
+URL="https://$HOST$PREFIX/"
 if ((DRY_RUN)); then
-    printf 'Source: %s (%s)\nApplication: %s\nState: %s\nURL: %s\n' "$REPO" "$REF" "$APP_DIR" "$STATE_DIR" "$URL"
+    printf 'Source: %s (%s)\nApplication: %s\nState: %s\nURL: %s\nAdministrator: %s\n' "$REPO" "$REF" "$APP_DIR" "$STATE_DIR" "$URL" "${ADMIN:-interactive prompt}"
     printf '\n--- %s ---\n' "$SERVICE"; render_service
     printf '\n--- %s ---\n' "$CONF"; render_apache
     exit 0
@@ -144,7 +129,7 @@ for file in "$SERVICE" "$CONF"; do
         [[ -f "$file" && ! -L "$file" ]] && grep -Fxq "$MARKER" "$file" || fail "Refusing to overwrite $file."
     fi
 done
-[[ ! -L "$APP_DIR" && ! -L "$STATE_DIR" && ! -L "$AUTH" ]] || fail 'Refusing symbolic links at managed deployment paths.'
+[[ ! -L "$APP_DIR" && ! -L "$STATE_DIR" && ! -L "$AUTH_DB" ]] || fail 'Refusing symbolic links at managed deployment paths.'
 if [[ -e "$APP_DIR" ]]; then
     [[ $(stat -c %u "$APP_DIR") == 0 ]] || fail "Existing checkout is not root-owned."
     [[ -d "$APP_DIR/.git" && -f "$APP_DIR/.waveflow-managed" ]] || fail "$APP_DIR already exists and is not managed by this installer."
@@ -156,18 +141,15 @@ fragment=$(systemctl show --property=FragmentPath --value waveflow.service 2>/de
 if [[ -e /etc/apache2/conf-enabled/waveflow.conf || -L /etc/apache2/conf-enabled/waveflow.conf ]]; then
     [[ $(readlink -f /etc/apache2/conf-enabled/waveflow.conf) == "$CONF" && -f "$CONF" ]] || fail 'An unmanaged enabled Apache configuration is named waveflow.conf.'
 fi
-if [[ -e "$AUTH" ]]; then
-    [[ -f "$APP_DIR/.waveflow-managed" && -f "$AUTH" && $(stat -c %u "$AUTH") == 0 ]] || fail "Refusing to take over existing authentication file $AUTH."
-fi
 [[ ! -e /var/www/html/waveflow ]] || fail '/var/www/html/waveflow already exists; avoid shadowing that website.'
 if [[ -e "$SERVICE" ]]; then cmp -s "$SERVICE" <(render_service) || fail 'Existing WaveFlow service differs; do not change its port in place. See INSTALL.md.'; fi
 if [[ -e "$CONF" ]]; then cmp -s "$CONF" <(render_apache) || fail 'Existing Apache config differs; see INSTALL.md before changing it.'; fi
-if [[ ! -e "$AUTH" && ! -t 0 ]]; then fail 'First install needs an interactive password prompt; run from an SSH terminal.'; fi
+if [[ ! -e "$AUTH_DB" && ! -t 0 ]]; then fail 'First install needs an interactive password prompt; run from an SSH terminal.'; fi
 
 log 'Installing Ubuntu packages (no existing website files are changed)'
 if command -v apache2ctl >/dev/null; then apache2ctl configtest; fi
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates curl python3 python3-venv python3-pip apache2 apache2-utils libgomp1
+DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates curl python3 python3-venv python3-pip apache2 libgomp1
 apache2ctl configtest
 
 # Stop on an existing explicitly configured /waveflow namespace. Exclude our file.
@@ -251,18 +233,15 @@ fi
 log 'Running built-in physics validation'
 (cd "$APP_DIR" && runuser -u waveflow -- "$APP_DIR/.venv/bin/waveflow" ui testphysics)
 
-log 'Configuring authentication and loopback service'
-if [[ ! -e "$AUTH" ]]; then
-    # Interactive prompt; no password in shell history or the unit file.
-    auth_tmp=$(mktemp /etc/apache2/.waveflow-auth.XXXXXX)
-    if ! htpasswd -cB "$auth_tmp" "$ADMIN"; then rm -f -- "$auth_tmp"; fail 'Could not create password file.'; fi
-    install -o root -g www-data -m 0640 "$auth_tmp" "$AUTH"
-    rm -f -- "$auth_tmp"
-else
-    [[ -f "$AUTH" ]] || fail 'Authentication file is not a regular file.'
-    chown root:www-data "$AUTH"
-    chmod 0640 "$AUTH"
+log 'Creating or checking the application access database'
+if [[ ! -e "$AUTH_DB" ]]; then
+    # Credentials are entered interactively; no password in argv, environment,
+    # shell history, source files or systemd configuration.
+    bootstrap=(bootstrap --db "$AUTH_DB")
+    if [[ -n "$ADMIN" ]]; then bootstrap+=(--email "$ADMIN"); fi
+    (cd "$STATE_DIR" && runuser -u waveflow -- "$PYTHON" -m app.auth "${bootstrap[@]}")
 fi
+(cd "$STATE_DIR" && runuser -u waveflow -- "$PYTHON" -m app.auth check --db "$AUTH_DB")
 if [[ ! -e "$SERVICE" ]]; then
     new_service=1
     render_service > "$SERVICE"
@@ -274,52 +253,65 @@ if ! systemctl is-active --quiet waveflow.service; then
     systemctl start waveflow.service
 fi
 
-log 'Checking Studio HTML, bundled assets and reference catalog'
-"$PYTHON" - "$PORT" "$PREFIX" <<'PY'
-import json, sys, time, urllib.request
+log 'Checking login, protected routes and bundled assets'
+"$PYTHON" - "$PORT" "$PREFIX" "$APP_DIR" <<'PYHEALTH'
+import sys, time, urllib.request, urllib.error
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlparse
-port, prefix = sys.argv[1:]
+from pathlib import Path
+from urllib.parse import urljoin
+port, prefix, app_dir = sys.argv[1:]
 base = f'http://127.0.0.1:{port}'
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+opener = urllib.request.build_opener(NoRedirect)
+def check(path, expected):
+    try:
+        with opener.open(base + path, timeout=5) as reply:
+            assert reply.status == expected, (path, reply.status)
+            return reply.read().decode(), reply.headers
+    except urllib.error.HTTPError as reply:
+        assert reply.code == expected, (path, reply.code)
+        return reply.read().decode(), reply.headers
+
 for attempt in range(30):
     try:
-        with urllib.request.urlopen(base + '/studio/', timeout=3) as reply:
-            html = reply.read().decode()
+        login, _ = check('/login', 200)
         break
     except (OSError, ValueError):
         if attempt == 29:
             raise
         time.sleep(1)
+assert 'WaveFlow Studio' in login and f'action="{prefix}/login"' in login
+for page in ('/studio/', '/classic/'):
+    _, headers = check(page, 302)
+    assert headers.get('Location') == prefix + '/login', (page, headers)
+for api in ('/studio/api/templates', '/api/nodes'):
+    check(api, 401)
+check('/static/access.css', 200)
+check('/static/classic.css', 200)
 class Assets(HTMLParser):
     urls = []
-    mount = None
-    prefix_meta = None
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
-        if tag == 'base':
-            self.mount = attrs.get('href')
-        elif tag == 'meta' and attrs.get('name') == 'waveflow-url-prefix':
-            self.prefix_meta = attrs.get('content')
-        elif tag == 'script' and attrs.get('src'):
+        if tag == 'script' and attrs.get('src'):
             self.urls.append(attrs['src'])
         elif tag == 'link' and attrs.get('rel') == 'stylesheet' and attrs.get('href'):
             self.urls.append(attrs['href'])
-assets = Assets(); assets.feed(html)
-assert 'WaveFlow Studio' in html and len(assets.urls) >= 2, 'Studio page or assets missing'
-assert assets.prefix_meta == prefix and assets.mount == prefix + '/static/studio/', 'Studio mount is incorrect'
+assets = Assets()
+assets.feed((Path(app_dir) / 'app/static/studio/index.html').read_text())
+assert len(assets.urls) >= 2
 for url in assets.urls:
-    public = urljoin(assets.mount, url)
-    assert public.startswith(prefix + '/static/studio/'), f'Asset escapes application prefix: {public}'
-    with urllib.request.urlopen(base + urlparse(public).path[len(prefix):], timeout=10) as reply:
-        assert reply.status == 200 and reply.read(), f'Asset unavailable: {public}'
-with urllib.request.urlopen(base + '/studio/api/templates', timeout=10) as reply:
-    catalog = json.load(reply)['templates']
-assert len(catalog) >= 17, 'Reference templates missing'
-print(f'Studio HTML, {len(assets.urls)} assets and {len(catalog)} reference templates: OK')
-PY
+    public = urljoin(prefix + '/static/studio/', url)
+    assert public.startswith(prefix + '/static/studio/')
+    check(public[len(prefix):], 200)
+print(f'Login, authentication gate, {len(assets.urls)} Studio assets: OK')
+PYHEALTH
 
 log 'Enabling the isolated Apache route and checking configuration'
-a2enmod proxy proxy_http alias auth_basic authn_file authz_core authz_user >/dev/null
+a2enmod proxy proxy_http alias authz_core >/dev/null
 if [[ ! -e "$CONF" ]]; then
     new_conf=1
     render_apache > "$CONF"
@@ -331,17 +323,16 @@ if [[ ! -e /etc/apache2/conf-enabled/waveflow.conf ]]; then
 fi
 apache2ctl configtest
 systemctl reload apache2
-# Reject an unauthenticated public proxy request. HTTP→HTTPS redirects are
-# allowed; the administrator must verify authenticated HTTPS from the browser.
-code=$(curl --noproxy '*' --max-time 10 -sS -o /dev/null -w '%{http_code}' -H "Host: $HOST" "http://127.0.0.1$PREFIX/studio/")
+# Raw HTTP must be blocked or redirected to HTTPS, never serve a login form.
+probe=$(curl --noproxy '*' --max-time 10 -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H "Host: $HOST" "http://127.0.0.1$PREFIX/studio/")
+code=${probe%% *}
 case "$code" in
-    401|403) log "Apache access gate returned $code (unauthenticated)" ;;
-    301|302|307|308) log "HTTP vhost redirected ($code); verify the HTTPS URL in your browser" ;;
-    *) fail "Unexpected unauthenticated Apache response ($code); check the existing vhost routing." ;;
+    403) log 'Apache HTTP access denied as required' ;;
+    301|302|307|308) [[ "${probe#* }" == https://* ]] || fail 'HTTP request redirected somewhere other than HTTPS.' ;;
+    *) fail "Unexpected HTTP response ($code); ensure the vhost enforces HTTPS." ;;
 esac
 systemctl enable waveflow.service >/dev/null
 installed=1
-printf '\nWaveFlow Studio installed successfully.\nURL: %s\nStudio: %s%s\nAuthentication: %s (existing users/passwords retained on rerun)\n' "$URL" "$URL" studio/ "$AUTH"
+printf '\nWaveFlow Studio installed successfully.\nURL: %s\nStudio: %s%s\nAuthentication: %s (existing users/passwords retained on rerun)\n' "$URL" "$URL" studio/ "$AUTH_DB"
 printf 'Service: systemctl status waveflow\nLogs: journalctl -u waveflow -f\nCheckout: %s\nState: %s\n' "$APP_DIR" "$STATE_DIR"
-printf 'Confirm authenticated access via the configured HTTPS vhost. Studio is a shared trusted-user workspace, not a multi-tenant service.\n'
-if ((ALLOW_HTTP)); then printf 'WARNING: HTTP Basic Auth is not encrypted; use only behind a trusted HTTPS proxy or on a trusted network.\n'; fi
+printf 'Sign in with the administrator email and password, then use Admin access to create user accounts. Confirm HTTPS from the browser. Studio is a shared trusted-user workspace, not a multi-tenant service.\n'

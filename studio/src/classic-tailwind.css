@@ -1,0 +1,4 @@
+/* Compile the existing Classic UI utilities locally; do not execute CDN JS. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

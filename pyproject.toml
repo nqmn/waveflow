@@ -116,7 +116,7 @@ exclude = [
 ]
 
 [tool.setuptools.package-data]
-app = ["static/*.js", "static/studio/*", "static/studio/assets/*", "reference_templates/*.json"]
+app = ["templates/*.html", "static/*.css", "static/*.js", "static/THIRD_PARTY_TAILWIND.txt", "static/studio/*", "static/studio/assets/*", "reference_templates/*.json"]
 risnet = ["py.typed"]
 waveflow = ["py.typed"]
 

@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 
 from playwright.sync_api import sync_playwright
+from studio_browser_auth import browser_sign_in
 
 
 CASES = [
@@ -42,7 +43,7 @@ def main():
         page = browser.new_page(viewport={"width": 1440, "height": 900})
         errors = []
         page.on("pageerror", lambda exc: errors.append(str(exc)))
-        page.goto(args.url)
+        browser_sign_in(page, args.url)
         page.locator(".react-flow__node").first.wait_for()
 
         def new():
@@ -112,7 +113,7 @@ def main():
             print(f"PASS {title}", flush=True)
 
         mobile = browser.new_page(viewport={"width": 390, "height": 844})
-        mobile.goto(args.url)
+        browser_sign_in(mobile, args.url)
         mobile.get_by_title("New project", exact=True).click()
         md = mobile.get_by_role("dialog")
         md.get_by_role("button", name=re.compile("^Guided Wizard")).click()

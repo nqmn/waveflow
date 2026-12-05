@@ -4,7 +4,7 @@ from copy import deepcopy
 import pytest
 
 pytest.importorskip("flask")
-from app import create_app
+from web_auth_helpers import test_app as create_app, signed_client
 from core import RISNetwork
 
 
@@ -34,7 +34,7 @@ def run(client, project, action):
 
 @pytest.mark.parametrize("losses", [(0, 0), (11, 0), (0, 17), (11, 17)])
 def test_connect_wall_accounting_and_phase_grid(project, losses):
-    client = create_app().test_client()
+    client = signed_client(create_app())
     clear = run(client, project, "connect")
     first, second = losses
     scene = deepcopy(project)
@@ -57,7 +57,7 @@ def test_connect_wall_accounting_and_phase_grid(project, losses):
 
 @pytest.mark.parametrize("algorithm", ["linear", "coarse-fine", "hierarchical"])
 def test_sweep_all_probes_get_same_wall_loss(project, algorithm):
-    client = create_app().test_client()
+    client = signed_client(create_app())
     project["settings"]["sweepAlgorithm"] = algorithm
     clear = run(client, project, "sweep")
     project["nodes"].extend([wall("W1", 2, 1, 3, 11), wall("W2", 7, 5, 7, 17)])
@@ -72,7 +72,7 @@ def test_sweep_all_probes_get_same_wall_loss(project, algorithm):
 
 
 def test_simris_warning_and_wall_aware_fallback(project):
-    client = create_app().test_client()
+    client = signed_client(create_app())
     project["nodes"].append(wall("W1", 2, 1, 3, 11))
     project["settings"]["engine"] = "simris"
     simulated = run(client, project, "connect")

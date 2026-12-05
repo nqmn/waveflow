@@ -8,7 +8,8 @@ sensor is required for the **synthetic** demonstrations.
 
 ```bash
 pip install -e ".[web]"
-waveflow web
+# Create the initial administrator once, as described in INSTALL.md.
+WAVEFLOW_AUTH_SECURE_COOKIE=0 waveflow web
 ```
 
 Open http://127.0.0.1:5000/studio/. Select **Reference templates** → choose an

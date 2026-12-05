@@ -7,14 +7,14 @@ import numpy as np
 import pytest
 
 pytest.importorskip("flask")
-from app import create_app
+from web_auth_helpers import test_app as create_app, signed_client
 from controller import RISController
 from core import RISNetwork
 
 
 @pytest.fixture
 def client():
-    return create_app().test_client()
+    return signed_client(create_app())
 
 
 @pytest.fixture

@@ -196,3 +196,7 @@ nul
 /studio/.vite/
 /studio/test-results/
 /studio/playwright-report/
+
+# Private WaveFlow access state (never commit account databases)
+/access.sqlite3*
+/.waveflow/

@@ -28,7 +28,7 @@ waveflow
 ### One-click Ubuntu Server deployment
 
 Install the Studio at `https://jtmk.puo.edu.my/waveflow/` behind an existing
-Apache HTTPS vhost, with a dedicated systemd service and password gate:
+Apache HTTPS vhost, with a dedicated systemd service and required application login:
 
 ```bash
 sudo bash setup.sh
@@ -41,14 +41,22 @@ for downloading the script, dry-run, options, and safe operation.
 
 ```bash
 pip install -e ".[web]"
-waveflow web
+# First run only: create a private account database and initial administrator.
+mkdir -p ~/.waveflow && chmod 700 ~/.waveflow
+python -m app.auth bootstrap --db ~/.waveflow/access.sqlite3
+# Local loopback HTTP only; the Ubuntu server installer requires HTTPS.
+WAVEFLOW_AUTH_SECURE_COOKIE=0 waveflow web
 ```
 
-Open **http://127.0.0.1:5000/studio/** in your browser. The original GUI is still available at `/`, and the original `waveflow` and `waveflow ui` commands remain available.
+Open **http://127.0.0.1:5000/studio/** and sign in with the administrator's email and password. All browser routes and APIs (including Classic) require an authenticated session. Admins can add users, enable/disable access, and reset passwords in **Admin access**. There is no public registration or password reset. The CLI simulator (`waveflow` and `waveflow ui`) is unaffected.
+
+[![WaveFlow Studio sign-in](docs/studio/access/01-login.jpg)](docs/STUDIO.md#required-sign-in-and-administrator-access)
+
+[Access management guide and screenshots](docs/STUDIO.md#required-sign-in-and-administrator-access) · [Ubuntu HTTPS deployment and administrator bootstrap](INSTALL.md#one-click-ubuntu-server-installation-apache)
 
 Studio combines a node-based schematic editor, physical environment, RF simulation, result inspection and a bottom WaveFlow terminal. It uses the existing Python simulation engine, not a JavaScript approximation. The standalone ML workflow can generate RF datasets from the current canvas scenario or independent native builders, inspect and export CSV/JSON, train models, and run frozen-model inference without an external application. A CSI time-series mode supports complex-channel history windows, held-out forecasting and predictive RIS policy references.
 
-**[Studio user guide with screenshots](docs/STUDIO.md)** · **[17 reproducible reference experiments](docs/STUDIO_TEMPLATES.md)** · **[Component coverage and roadmap](docs/STUDIO_COMPONENTS.md)** · **[INSTALL.md](INSTALL.md)**
+**[Studio user guide with screenshots](docs/STUDIO.md)** · **[22 reproducible reference experiments](docs/STUDIO_TEMPLATES.md)** · **[Component coverage and roadmap](docs/STUDIO_COMPONENTS.md)** · **[INSTALL.md](INSTALL.md)**
 
 Full installation options: **[INSTALL.md](INSTALL.md)**  
 Step-by-step tutorials: **[TUTORIAL.md](TUTORIAL.md)**
@@ -66,7 +74,7 @@ Step-by-step tutorials: **[TUTORIAL.md](TUTORIAL.md)**
 | **ML** | Random Forest, XGBoost, SVR, KNN, LGBM, MLP beam angle predictors; trainable from generated datasets |
 | **Streaming** | Per-chunk BER, SER, throughput, and Shannon capacity over active RIS links |
 | **Interface** | Interactive CLI, Typer/Rich terminal UI (`waveflow ui`), optional Studio GUI (`waveflow web`), Python API, headless scenario runner |
-| **Validation** | 14-section physics validation suite, 66 physics checks; 523 pytest checks across full suite |
+| **Validation** | 14-section physics validation suite, 66 physics checks; 939 passing pytest checks (1 skipped) in the access-management regression |
 | **MATLAB** | Optional bridge for far-field beam pattern plots and phase visualisation |
 
 ## Channel Engines
@@ -386,7 +394,7 @@ waveflow ui testphysics
 # Full test suite via terminal UI
 waveflow ui testall
 
-# Full suite with pytest (504 checks across all test files)
+# Full suite with pytest
 pip install -e ".[dev]"
 pytest tests/ -v
 ```

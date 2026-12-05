@@ -4,7 +4,7 @@ from copy import deepcopy
 import pytest
 
 pytest.importorskip("flask")
-from app import create_app
+from web_auth_helpers import test_app as create_app, signed_client
 
 
 EXPECTED_FAILURES = {
@@ -29,7 +29,7 @@ PREFIX = "/studio/api/templates"
 
 @pytest.fixture
 def client():
-    return create_app().test_client()
+    return signed_client(create_app())
 
 
 def get(client, slug):

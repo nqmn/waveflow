@@ -4,7 +4,7 @@ from copy import deepcopy
 import pytest
 pytest.importorskip("flask")
 pytest.importorskip("sklearn")
-from app import create_app
+from web_auth_helpers import test_app as create_app, signed_client
 
 
 def node(ident, kind, params=None, xyz=(0., 0., 0.)):
@@ -44,7 +44,7 @@ def project():
 
 @pytest.fixture
 def client():
-    return create_app().test_client()
+    return signed_client(create_app())
 
 
 def post(client, project, action):

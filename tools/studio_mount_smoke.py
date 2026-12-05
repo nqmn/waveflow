@@ -14,7 +14,7 @@ from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
 from werkzeug.wrappers import Response
 
-from app import create_app
+from studio_browser_auth import create_smoke_app, browser_sign_in
 from controller import RISController
 from core import RISNetwork
 
@@ -28,7 +28,7 @@ def main():
     net = RISNetwork(enable_messaging=False)
     controller = RISController(net, net.environment)
     net.set_controller(controller)
-    app = create_app(net, controller)
+    app = create_smoke_app(net, controller)
 
     def proxy(environ, start_response):
         path = environ["PATH_INFO"]
@@ -56,7 +56,7 @@ def main():
             page.on("request", lambda r: escaped.append(r.url)
                     if r.url.startswith(origin) and not r.url.startswith(url + "/")
                     else None)
-            page.goto(url + "/")
+            browser_sign_in(page, url + "/")
             assert page.url == url + "/studio/"
             page.locator(".react-flow__node").first.wait_for()
             print("PASS prefixed root and Studio bundle", flush=True)
@@ -86,7 +86,13 @@ def main():
                 page.get_by_role("link", name="Classic ↗").click()
             assert page.url == url + "/classic/"
             assert nodes.value.ok and "nodes" in nodes.value.json()
-            print("PASS prefixed Classic route and API", flush=True)
+            # The formerly CDN-powered controls now use a bundled stylesheet
+            # and explicit DOM listeners under a same-origin script CSP.
+            page.get_by_role("button", name="Manual", exact=True).click()
+            assert page.locator("#content-manual").is_visible()
+            page.get_by_role("button", name="Visual", exact=True).click()
+            assert page.locator("#content-visual").is_visible()
+            print("PASS prefixed Classic route, local controls and API", flush=True)
             assert not errors, errors
             assert not escaped, escaped
             browser.close()
