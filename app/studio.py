@@ -42,7 +42,9 @@ lidar / tracking / ml-beam                         Synthetic sensor experiments
 paper / liu2024 / vordonis2025                     Published calculation replay
 nazar-channel / nazar-gnn                         LiDAR-RIS model and GNN
 deepsense / zakeri-kd / sigma-isac / jrdb-human    Sensor data and predictive experiments
-dataset-generate               Generate RF dataset from canvas or CLI builder
+dataset-generate               Generate RF / CSI dataset from canvas or CLI builder
+csi-forecast                   Run a held-out CSI forecasting reference
+csi-window                     Prepare ordered raw CSI into lag windows
 ml-train / ml-predict / ml-beam-evaluate          Wired standalone ML workflow
 This CLI does not execute OS commands, read arbitrary files, or modify the project."""
 
@@ -397,11 +399,20 @@ def run_project(data, *, _canvas_wall_loss=False):
     action = data.get("action")
     if not isinstance(action, str) or action not in {
         "connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
-        "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate",
+        "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "csi-forecast", "csi-window", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate",
     }:
         raise ValidationError("Unsupported Studio action")
+    if action == "csi-window":
+        from app.studio_csi_window import prepare_csi_project
+        return prepare_csi_project(data, nodes, edges)
+    if action == "csi-forecast":
+        from app.studio_csi_forecast import run_csi_forecast
+        return run_csi_forecast(data, run_project)
     if action == "dataset-generate":
         generators = [node for node in nodes if node["type"] == "dataset-generator"]
+        if len(generators) == 1 and generators[0]["params"].get("mode") == "csi-time-series":
+            from app.studio_csi_dataset import generate_csi_dataset
+            return generate_csi_dataset(data, nodes, edges, settings, selection)
         if len(generators) == 1 and generators[0]["params"].get("mode") == "canvas":
             from app.studio_canvas_dataset import generate_canvas_dataset
             return generate_canvas_dataset(
@@ -536,12 +547,12 @@ def _cli(data):
         return {"output": "\n".join(lines)}
     name = {"signal": "connect", "find_paths": "paths"}.get(name, name)
     if name not in {"connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
-                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate"}:
+                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "csi-forecast", "csi-window", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate"}:
         raise ValidationError("Unsupported command. Type help for the safe Studio command list.")
     run_data = {**data, "action": name,
                 "selection": dict(_mapping(data.get("selection", {}), "Selection")),
                 "settings": dict(_mapping(data.get("settings", {}), "Settings"))}
-    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate"):
+    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "csi-forecast", "csi-window", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate"):
         valid_lengths = {0}
         kinds = []
     elif name in ("direct", "paths"):
@@ -581,7 +592,7 @@ def _execute(handler):
         if request.content_length and request.content_length > 1_000_000:
             command = data.get("command")
             command_action = command.split()[0].lower() if isinstance(command, str) and command.split() else ""
-            dataset_actions = {"deepsense", "zakeri-kd", "jrdb-human", "ml-train", "ml-predict", "ml-beam-evaluate"}
+            dataset_actions = {"deepsense", "zakeri-kd", "jrdb-human", "csi-window", "ml-train", "ml-predict", "ml-beam-evaluate"}
             if request.endpoint == "studio_api.api_validate_template":
                 candidate = data.get("project")
                 allowed = data.get("template_id") in ("14-deepsense-lidar", "15-zakeri-kd", "17-jrdb-human")

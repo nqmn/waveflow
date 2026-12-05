@@ -342,3 +342,108 @@ Browser verification and screenshot reproduction:
 ```bash
 python tools/studio_canvas_dataset_smoke.py --screenshots
 ```
+
+## 11. CSI forecasting from canvas
+
+Use **CSI Dataset + ML** or select the Dataset Generator's
+**CSI time series** builder. Unlike the original canvas dataset's independent
+channel snapshots, this mode evolves complex channels along continuous
+receiver trajectories.
+
+![CSI dataset generator](studio/csi/01-csi-generator.jpg)
+
+1. Wire AP → RIS → UE, choose SimRIS and matching 28/73 GHz RF settings.
+2. Set the number of trajectories, frames per trajectory, time interval,
+   speed, heading, history length and forecast horizon. The default
+   example uses a small fixed installation and multiple reproducible
+   trajectories. Optionally use two parallel RIS candidates, grouped
+   channel sounding, or a moving Human marker with idealized LiDAR. The adapter requires
+   fixed power/frequency and does not model explicit RF wall losses.
+3. Generate the dataset. The raw CSI frames and causal lag windows are
+   separate exports. The real and imaginary components use a declared,
+   fixed factor of 1e6.
+4. Select **Use suggested features**, choose a regression algorithm and
+   click **Train model**. The predictor uses a trajectory-disjoint holdout
+   (or a chronological holdout with overlapping history/target windows
+   purged). Compare forecast NMSE and complex RMSE with a persistence
+   baseline that predicts the last observed channel.
+5. Use trained model, export the numeric model JSON, and run frozen inference
+   on compatible unseen trajectories. Freeze before evaluating a new seed
+   or a different installation; a holdout within one installation is not
+   evidence of measured or cross-site generalization.
+
+![CSI windowed dataset and metadata](studio/csi/02-csi-dataset.jpg)
+
+![Forecasting and persistence metrics](studio/csi/03-csi-forecasting.jpg)
+
+![Frozen forecast and result inspection](studio/csi/04-csi-frozen-inference.jpg)
+
+### Prepare an existing CSI dataset
+
+In a standalone **ML Predictor workflow**, import the raw CSI CSV/JSON.
+The raw format has one ordered frame per trajectory and step:
+
+```csv
+trajectory_id,step,time_s,csi_ris1_re,csi_ris1_im
+0,0,0.000,1.2,-0.4
+0,1,0.002,1.1,-0.5
+```
+
+Use the **raw** export to retain the original CSI sequence.
+This is only a schema example; more frames are required for the selected
+history/horizon. Each trajectory begins at step 0 and relative time 0.
+Use contiguous, equally spaced samples and complete real/imaginary pairs.
+Convert external complex coefficients to the documented 1e6 scale first.
+Optional contemporaneous LiDAR position observations use
+`lidar_x_m,lidar_y_m`. No future observations or trajectory IDs enter
+the suggested model inputs. The system does not authenticate imported raw
+measurements.
+
+Set history and horizon in **Preprocessing** and click **Prepare CSI
+windows**. Use the suggested features and train, or import a compatible
+frozen model. The same reusable conversion performs the native generator's
+window construction. CSV may be loaded directly from either raw or
+already-windowed export; JSON preserves provenance.
+
+![Raw CSI import and sequence settings](studio/csi/05-raw-csi-preprocessing.jpg)
+
+![Windowed data prepared from imported raw frames](studio/csi/06-prepared-csi.jpg)
+
+![Independent model and CSV frozen inference](studio/csi/07-csi-csv-replay.jpg)
+
+### Physical model and validation boundary
+
+The time-varying adapter reuses the native deterministic SimRIS LOS
+channel matrices and array/path-gain conventions. Distance-dependent
+phase evolution and a persistent, reduced Rician spatial-fading model
+provide a causal time series. Explicit walls, body scattering and canvas
+RIS normal/FOV are not modeled; native scenario orientation is used.
+It is not a complete 3GPP spatially
+consistent model, ray tracer or measured channel simulator. The grouped
+SISO phase policy controls an idealized contiguous subset of RIS elements
+using equal within-group weights. Effective channel coefficients under
+fixed weights cannot be used as if they were individually sounded element
+channels. CSI inputs are ideal channel observations (not pilot-estimation
+validation); the idealized LiDAR position measurement assumes association
+with one known human and is not a detector.
+
+WaveFlow reports the actual held-out model and persistence results. The
+reference library's templates 18–22 verify reproducible temporal/physical
+invariants and an upper bound from a specified discrete phase codebook,
+not an arbitrary required ML accuracy or paper reproduction. Existing
+tabular regressors (Ridge, RF, KNN, MLP and decision trees) provide
+baseline models; sequence neural architectures such as LSTM, GRU and
+Transformer are not yet part of this integration.
+
+Resource bounds: 8–200 frames per trajectory, 1–12 trajectories, up to
+1,600 native frame/link evaluations, RIS array side 2–16, up to two
+parallel panels or a single panel with 2–3 groups, and 32 features / 8
+real-valued targets. The sample interval must satisfy the model’s
+conservative Doppler Nyquist bound.
+
+See [CSI references](STUDIO_TEMPLATES.md#temporal-csi-forecasting-1822) for the five examples.
+
+```bash
+python tools/studio_csi_smoke.py --screenshots
+python tools/studio_reference_smoke.py --screenshots --start 18
+```

@@ -3052,3 +3052,29 @@ Change budget: bounded scene sampling and native connect reuse, existing typed g
 - All 17 reference browser smoke cases retain their expected results (13 PASS, 2 paper discrepancies, 2 DATA REQUIRED); original GUI and standalone predictor browser regression pass.
 - Canvas mode is bounded (4 panels, 200 LightRIS or 60 SimRIS rows; 600/180 link evaluations); position-aware surrogate only. Automatic geometry may adapt panel orientation; no coherent combining, codebook optimization, body blockage or LiDAR inference. SimRIS native direct path included, explicit wall loss omitted.
 - No shared RF core changes; feature branch only, no main/merge/tag/release.
+
+## Task: Canvas CSI time series, forecasting and predictive RIS references
+Mode: Standard
+Risk: Medium
+Confidence: Guarded
+Operational risk: Contained / Trivial
+Affected: Studio-only CSI adapter, sequence-aware generic predictor, reference action/catalog, UI, tests and documentation.
+Consumers: Existing Studio API and feature-branch templates. No shared RF core, native CLI model or main changes.
+Rollback plan: revert the feature-branch commit.
+Change budget: additive components/adapters, narrow dispatch and predictor split/metrics changes, five frozen reference projects, browser smoke/tests/docs.
+[A: First phase forecasts bounded complex effective/grouped SISO CSI using a labelled reduced time-varying extension of native SimRIS LOS. No claim of full spatially consistent 3GPP channel, hardware, LiDAR detection or exact paper reproduction. Existing tabular regressors form the first benchmark; deep sequence architectures are a later stage. No arbitrary graph execution.]
+[PATTERN] Reuse validated physical canvas selection and waveflow-ml-v1 numeric rows; extend the existing predictor graph and frozen reference manifest/action pattern. Use persistent per-trajectory channel state, lag windows, held-out references and deterministic physical evaluation.
+
+### Steps
+- [x] Inspect native SimRIS, existing canvas, predictor and reference contracts.
+- [x] Implement temporal CSI adapter and leakage-safe sequence support.
+- [x] Integrate CSI GUI and five reproducible reference templates.
+- [x] Verify physics, split safety, persistence baseline, group-phase policies, CSV/frozen replay, screenshots and regressions.
+- [x] Commit on feat/waveflow-studio-v2.1 only and verify remote main is unchanged.
+
+### Review
+- 892 pytest cases passed (66 new CSI tests and 5 additional catalog cases); two existing deprecation warnings. Independent temporal phase, native LOS amplitude, split/purge, metrics, codebook oracle, raw CSV windowing and frozen inference tests passed.
+- Production Studio build and wheel verified (22 reference manifests, four new CSI modules and current frontend bundle). All seven CSI browser smoke checks, canvas/native generator, generic predictor and general Studio browser regressions passed. All 22 library cases retained their expected status: 18 PASS, two research discrepancies, two DATA REQUIRED.
+- Five seeded experiments report held-out complex NMSE versus persistence; no training/test frame overlap. LiDAR and CSI-only held-out performance is nearly tied. Predictive phase has only a small actual spectral-efficiency benefit under the strong direct path in this fixture. The oracle uses the identical finite codebook, not a different action space.
+- 23 current screenshots (7 CSI workflows, 15 CSI reference views and updated catalog) and simple usage/limits documented. Raw data exports separately; windowed data/model persist in the project. No measured CSI, exact paper replication, live detector, coherent multi-RIS, or deep sequence architectures in this stage.
+- Publication restricted to the existing feature branch; main, merges, releases and tags are out of scope.

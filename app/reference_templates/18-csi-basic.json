@@ -1,0 +1,310 @@
+{
+  "id": "18-csi-basic",
+  "template_version": 1,
+  "title": "18 — Basic CSI forecasting",
+  "description": "Generate a single moving-link CSI history, predict the complex channel and compare with persistence on purged chronological holdout.",
+  "kind": "Analytical CSI forecasting",
+  "action": "csi-forecast",
+  "source": "WaveFlow original analytical template; native SimRIS LOS reference and a disclosed reduced temporal channel extension. No paper replication or measured benchmark.",
+  "source_url": "",
+  "limitations": [
+    "Synthetic narrowband SISO experiment using native SimRIS line-of-sight channel vectors with continuous propagation phase and the configured reduced temporal fading model; not full 3GPP spatial-consistency validation or measured CSI.",
+    "Fixed AP/RIS installation; no explicit wall/body-blockage effect, no hardware measurement noise, no feedback delay or calibration overhead. Spatial holdout uses distinct generated trajectories in the same installation.",
+    "Metrics are computed on held-out future CSI. Validation checks reproducible dimensions, mathematical and split invariants; no arbitrary accuracy/improvement threshold over persistence.",
+    "Single fixed-phase link: predicted, persistence and perfect-CSI policy RF metrics are identical, since there is no controllable selection. This reference tests channel forecasting, not beam adaptation."
+  ],
+  "project": {
+    "version": 1,
+    "name": "18 — Basic CSI forecasting",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 5,
+        "z": 2,
+        "dx": 25,
+        "dy": 60,
+        "params": {
+          "freqGHz": 28,
+          "powerDbm": 20,
+          "bandwidthMHz": 20,
+          "antennaGainDb": 3
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 6,
+        "y": 2,
+        "z": 1.5,
+        "dx": 250,
+        "dy": 60,
+        "params": {
+          "freqGHz": 28,
+          "arraySize": 4,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 3,
+        "y": 5,
+        "z": 1.2,
+        "dx": 475,
+        "dy": 60,
+        "params": {
+          "noiseFigureDb": 6,
+          "antennaGainDb": 3
+        }
+      },
+      {
+        "id": "GEN1",
+        "name": "GEN1",
+        "type": "dataset-generator",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 25,
+        "dy": 315,
+        "params": {
+          "mode": "csi-time-series",
+          "samples": 80,
+          "trajectoryCount": 1,
+          "dtMs": 2,
+          "speedMps": 0.15,
+          "headingDeg": 0,
+          "positionJitterM": 0,
+          "headingJitterDeg": 0,
+          "history": 4,
+          "horizon": 2,
+          "seed": 42,
+          "panelMode": "selected",
+          "targetSource": "ue",
+          "humanName": "",
+          "sensorMode": "none",
+          "profile": "effective",
+          "groupCount": 2,
+          "includeDirect": true,
+          "channelModel": "los",
+          "kFactorDb": 20
+        }
+      },
+      {
+        "id": "FEAT1",
+        "name": "FEAT1",
+        "type": "features",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 250,
+        "dy": 315,
+        "params": {
+          "method": "standardize"
+        }
+      },
+      {
+        "id": "PRED1",
+        "name": "PRED1",
+        "type": "ml-predictor",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 475,
+        "dy": 315,
+        "params": {
+          "algorithm": "ridge",
+          "task": "regression",
+          "features": "lag0_ris1_re,lag0_ris1_im,lag1_ris1_re,lag1_ris1_im,lag2_ris1_re,lag2_ris1_im,lag3_ris1_re,lag3_ris1_im",
+          "targets": "future_ris1_re,future_ris1_im",
+          "groupColumn": "trajectory_id",
+          "splitMode": "chronological",
+          "testFraction": 0.25,
+          "seed": 42
+        }
+      },
+      {
+        "id": "OUT1",
+        "name": "OUT1",
+        "type": "prediction-output",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 715,
+        "dy": 315,
+        "params": {}
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "GEN1-FEAT1-sensor",
+        "source": "GEN1",
+        "target": "FEAT1",
+        "sourceHandle": "sensor-out",
+        "targetHandle": "sensor-in"
+      },
+      {
+        "id": "FEAT1-PRED1-ml",
+        "source": "FEAT1",
+        "target": "PRED1",
+        "sourceHandle": "ml-out",
+        "targetHandle": "ml-in"
+      },
+      {
+        "id": "PRED1-OUT1-control",
+        "source": "PRED1",
+        "target": "OUT1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      }
+    ],
+    "settings": {
+      "engine": "simris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 28
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "evaluated",
+      "path": "result.evaluated",
+      "description": "Executed held-out CSI forecasting",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Generic ML Predictor train + held-out inference",
+      "operator": "eq"
+    },
+    {
+      "id": "windows",
+      "path": "result.generated_rows",
+      "description": "Expected causal windows",
+      "expected": 75,
+      "tolerance": 0,
+      "unit": "rows",
+      "formula": "episodes × (frames − history − horizon + 1)",
+      "operator": "eq"
+    },
+    {
+      "id": "split",
+      "path": "result.split_strategy",
+      "description": "Leakage-safe split strategy",
+      "expected": "csi-chronological-purged",
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Chronological purge or disjoint trajectory IDs",
+      "operator": "eq"
+    },
+    {
+      "id": "leakage",
+      "path": "result.temporal_leakage_free",
+      "description": "Training and test frame exposures do not overlap",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Closed history-to-target intervals independently checked",
+      "operator": "eq"
+    },
+    {
+      "id": "trajectory_overlap",
+      "path": "result.trajectory_overlap",
+      "description": "Shared trajectory IDs (chronological may share one)",
+      "expected": 1,
+      "tolerance": 0,
+      "unit": "trajectories",
+      "formula": "Count intersection of train/test trajectory IDs",
+      "operator": "eq"
+    },
+    {
+      "id": "history",
+      "path": "result.history_frames",
+      "description": "Configured causal history",
+      "expected": 4,
+      "tolerance": 0,
+      "unit": "frames",
+      "formula": "At anchor t use only steps [t−L+1,t]",
+      "operator": "eq"
+    },
+    {
+      "id": "horizon",
+      "path": "result.forecast_horizon_ms",
+      "description": "Configured future forecast offset",
+      "expected": 4,
+      "tolerance": 0,
+      "unit": "ms",
+      "formula": "T = horizon × frame interval",
+      "operator": "eq"
+    },
+    {
+      "id": "channels",
+      "path": "result.channel_count",
+      "description": "Configured complex channels",
+      "expected": 1,
+      "tolerance": 0,
+      "unit": "channels",
+      "formula": "One fixed-phase channel per panel or one grouped contribution per group + direct",
+      "operator": "eq"
+    },
+    {
+      "id": "panels",
+      "path": "result.selected_panel_count",
+      "description": "Connected RIS candidates",
+      "expected": 1,
+      "tolerance": 0,
+      "unit": "panels",
+      "formula": "Count only explicit AP → RIS → UE paths",
+      "operator": "eq"
+    },
+    {
+      "id": "scoring",
+      "path": "result.metric_parity",
+      "description": "Independent pooled complex NMSE and persistence calculation agrees with ML Predictor",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Σ|ĥ−h|² / Σ|h|² across held-out complex targets",
+      "operator": "eq"
+    },
+    {
+      "id": "oracle",
+      "path": "result.oracle_bounded",
+      "description": "Held-out policy RF power is bounded by perfect-CSI oracle",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Evaluate all decisions on actual future channel; oracle searches same actions",
+      "operator": "eq"
+    }
+  ]
+}

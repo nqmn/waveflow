@@ -53,7 +53,7 @@ def main():
                 if i == 0:
                     shot("00-library")
                 button("Load template", dialog).click()
-                if i in (3, 4, 12, 15, 16):
+                if i in (3, 4, 12, 15, 16, 17, 18, 19, 20, 21):
                     button("Schematic", page.locator(".workspace-tabs")).click()
                     shot(t["id"] + "-schematic")
                 with page.expect_response(lambda r: r.url.endswith("/studio/api/run") and r.request.method == "POST", timeout=60000) as event:
@@ -76,7 +76,7 @@ def main():
                 page.locator(".research-actions .reference-badge").get_by_text(label, exact=True).wait_for()
                 page.locator(".research-view").evaluate("(el)=>el.scrollTop=0")
                 shot(t["id"] + "-validation")
-                if i in (0, 3, 4, 5, 6, 9, 10, 11, 12, 14, 15):
+                if i in (0, 3, 4, 5, 6, 9, 10, 11, 12, 14, 15, 17, 18, 19, 20, 21):
                     plot = page.locator(".research-view").get_by_text("RIS phase matrix", exact=True)
                     chart = page.locator(".research-view svg").filter(has=page.locator("line"))
                     if chart.count():

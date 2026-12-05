@@ -43,6 +43,11 @@ the template to restore the published or analytical fixture. Edit research setti
 | [15 Zakeri KD](studio/references/15-zakeri-kd-validation.jpg) | Teacher/student beam tracking and data-free distillation | PASS (invariants) |
 | [16 SiGMA](studio/references/16-sigma-isac-validation.jpg) | Synchronized LiDAR, radar, cascaded RF and candidate beams | PASS (equations) |
 | [17 JRDB](studio/references/17-jrdb-human-validation.jpg) | Labelled 3D human detection and simulated RIS steering | DATA REQUIRED |
+| [18 Basic CSI](studio/references/18-csi-basic-validation.jpg) | Temporal CSI regression, purged chronological split | PASS (invariants) |
+| [19 Mobility CSI](studio/references/19-csi-mobility-validation.jpg) | Moving UE and independent trajectory holdout | PASS (invariants) |
+| [20 Multi-RIS CSI](studio/references/20-csi-multi-ris-validation.jpg) | Effective CSI forecasts and independent selection | PASS (invariants) |
+| [21 LiDAR CSI](studio/references/21-csi-lidar-validation.jpg) | Known-associated noisy point cloud position and CSI-only ablation | PASS (invariants) |
+| [22 Predictive RIS](studio/references/22-csi-predictive-beam-validation.jpg) | Forecast grouped channels and quantized phase policy vs oracle | PASS (invariants) |
 
 **PASS is limited to the listed criteria, not physical certification.**
 Expected values are fixed in [reference JSON](../app/reference_templates/);
@@ -241,3 +246,64 @@ python tools/studio_reference_smoke.py --screenshots  # optional Playwright + Ch
 
 The test suite expects the specific scientific mismatches above. Passing
 the software tests does not turn these research benchmark failures into PASS.
+
+
+## Temporal CSI forecasting (18–22)
+
+These are original reproducible WaveFlow analytical/synthetic experiments,
+not exact reproductions of published results. The temporal model reuses
+native SimRIS LOS amplitudes and steering vectors and adds physical range
+phase and optional persistent per-hop plane-wave Rician residuals. Use
+[the Studio guide](STUDIO.md#11-csi-forecasting-from-canvas) to build your
+own CSI dataset from a canvas or prepare an imported raw time series.
+
+| Template | Window rows | Held-out rows | ML NMSE (dB) | Persistence NMSE (dB) |
+| --- | ---: | ---: | ---: | ---: |
+| 18 — Basic | 75 | 19 | -44.71 | -9.41 |
+| 19 — Mobility | 348 | 116 | -6.51 | 5.88 |
+| 20 — Multi-RIS | 354 | 118 | -15.34 | 4.99 |
+| 21 — LiDAR assisted | 354 | 118 | -11.79 | 5.32 |
+| 22 — Predictive phase | 354 | 118 | -12.62 | 4.99 |
+
+These values are the observed seeded reference results, not pass/fail
+thresholds. Template 18 uses one trajectory with a chronological split
+and five purged boundary windows. Templates 19–22 use group-disjoint
+trajectory holdout. NMSE pools squared complex errors over the held-out
+rows and channels, divided by total actual channel energy. Persistence
+uses lag0 as the future estimate. Preprocessing is fitted only on training
+windows.
+
+![Basic CSI forecast and physical validation](studio/references/18-csi-basic-validation.jpg)
+
+![Mobility trajectory forecast](studio/references/19-csi-mobility-plot.jpg)
+
+![Multi-RIS forecasting and selection](studio/references/20-csi-multi-ris-schematic.jpg)
+
+![LiDAR-assisted CSI and CSI-only ablation](studio/references/21-csi-lidar-validation.jpg)
+
+![Predictive grouped phase policy](studio/references/22-csi-predictive-beam-validation.jpg)
+
+Template 20 predicts one effective channel per candidate, then chooses a
+single RIS by predicted channel power; selection accuracy is 50.85%
+versus 26.27% using stale CSI in this fixture. Template 21 compares
+CSI+LiDAR against CSI-only on exactly the same split (NMSE 0.066298 vs
+0.066333: a near tie, **not** evidence of reliable sensor benefit).
+Template 22 predicts idealized contiguous group coefficients; quantized
+group phases are searched against predicted CSI, stale CSI, or true
+future CSI (oracle) using the same finite codebook. Decisions are
+evaluated using the actual future CSI. Its mean spectral efficiency is
+16.746, 16.738 and 16.747 bit/s/Hz respectively in the synthetic model.
+The strong direct path means RF improvement is small despite a large
+improvement in CSI prediction error. No template claims coherent
+multi-RIS actuation, measured accuracy or actual network throughput.
+
+Further reading: [Time-Varying Channel Prediction for RIS-Assisted
+MU-MISO Networks via Deep Learning](https://arxiv.org/abs/2111.04971) and
+[ETSI TR 138 901 V19.3.0](https://www.etsi.org/deliver/etsi_tr/138900_138999/138901/19.03.00_60/tr_138901v190300p.pdf)
+(section 7.6.3 on spatial consistency). These motivate forecasting and
+mobility modeling; the templates do not reproduce those papers/models.
+
+Export **Model & dataset artifacts** to obtain raw frames, windowed
+dataset, frozen model, holdout indices, predictions and phase policy
+evidence. For the next experiment, change one physical parameter or
+trajectory seed on an editable copy, then compare using a frozen model.

@@ -17,7 +17,7 @@ export interface PredictorArtifact extends Record<string,unknown> {
 export interface MLDataset extends Record<string,unknown> {schema:'waveflow-ml-v1';columns:string[];rows:(number|string)[][];source_kind?:string}
 export const isMLDataset=(dataset?:Record<string,unknown>):dataset is MLDataset=>dataset?.schema==='waveflow-ml-v1';
 export function datasetSourceLabel(dataset:MLDataset):string{
- return dataset.source_kind==='generated-rf'?(datasetProvenance(dataset).mode==='canvas'?'Generated canvas RF simulation':'Generated RF simulation'):dataset.source_kind==='synthetic-demo'?'Synthetic example':'Local dataset';
+ return dataset.source_kind==='generated-csi-raw'?'Generated raw temporal CSI':dataset.source_kind==='generated-csi'?'Generated temporal CSI simulation':dataset.source_kind==='prepared-csi'?'Prepared external CSI windows':dataset.source_kind==='generated-rf'?(datasetProvenance(dataset).mode==='canvas'?'Generated canvas RF simulation':'Generated RF simulation'):dataset.source_kind==='synthetic-demo'?'Synthetic example':'Local dataset';
 }
 export function datasetProvenance(dataset?:MLDataset):Record<string,unknown>{
  const p=dataset?.provenance;return p&&typeof p==='object'&&!Array.isArray(p)?p as Record<string,unknown>:{};
@@ -28,7 +28,37 @@ export function exportDatasetCSV(dataset:MLDataset):string{
  const cell=(v:number|string)=>{const s=typeof v==='string'&&/^[=+\-@\t\r]/.test(v)?"'"+v:String(v);return '"'+s.replaceAll('"','""')+'"';};
  return [dataset.columns,...dataset.rows].map(row=>row.map(cell).join(',')).join('\n')+'\n';
 }
-export const DATASET_MODES=['canvas','ris-aware','stratified','static','simris'] as const;
+export const DATASET_MODES=['canvas','csi-time-series','ris-aware','stratified','static','simris'] as const;
+export const CSI_DATASET_DEFAULTS:Params={
+ profile:'effective',trajectoryCount:6,dtMs:2,speedMps:1,headingDeg:0,
+ positionJitterM:.4,headingJitterDeg:30,history:4,horizon:2,
+ channelModel:'rician',kFactorDb:20,groupCount:2,includeDirect:true,sensorMode:'none',
+};
+export function rawCSIColumns(columns:string[]):string[]|undefined{
+ if(!['trajectory_id','step','time_s'].every(c=>columns.includes(c))||columns.includes('anchor_step'))return undefined;
+ const parts=columns.filter(c=>/^csi_[A-Za-z0-9_]+_(re|im)$/.test(c));
+ const channels=parts.filter(c=>c.endsWith('_re')).map(c=>c.slice(4,-3));
+ return channels.length>0&&channels.length<=4&&parts.length===2*channels.length&&channels.every(ch=>columns.includes('csi_'+ch+'_im'))&&columns.every(c=>parts.includes(c)||['trajectory_id','step','time_s','lidar_x_m','lidar_y_m'].includes(c))&&columns.includes('lidar_x_m')===columns.includes('lidar_y_m')?channels:undefined;
+}
+export const CSI_META_COLUMNS=['trajectory_id','anchor_step','target_step','time_s','target_time_s'] as const;
+// Infer only complete causal complex windows, including on CSV import. A CSV
+// carries the sequence schema, not authenticated scene/channel provenance.
+export function csiDatasetColumns(columns:string[],allowUnlabeled=false):{features:string[];targets:string[];channels:string[];history:number}|undefined{
+ if(!CSI_META_COLUMNS.every(c=>columns.includes(c)))return undefined;
+ const lag=columns.filter(c=>/^lag(?:0|[1-9][0-9]*)_[A-Za-z0-9_]+_(re|im)$/.test(c));
+ const channels=lag.filter(c=>/^lag0_[A-Za-z0-9_]+_re$/.test(c)).map(c=>c.slice(5,-3));
+ if(!channels.length||channels.length>4)return undefined;
+ const history=Math.max(...lag.map(c=>Number(/^lag(\d+)_/.exec(c)?.[1])))+1;
+ if(!Number.isInteger(history)||history<1||history>16)return undefined;
+ const pairs=Array.from({length:history},(_,i)=>channels.flatMap(ch=>['re','im'].map(part=>'lag'+i+'_'+ch+'_'+part))).flat();
+ const targets=channels.flatMap(ch=>['future_'+ch+'_re','future_'+ch+'_im']);
+ const sensor=columns.includes('lidar_x_m')&&columns.includes('lidar_y_m')?['lidar_x_m','lidar_y_m']:[];
+ const presentTargets=columns.filter(c=>/^future_[A-Za-z0-9_]+_(re|im)$/.test(c));
+ const completeTargets=presentTargets.length===targets.length&&targets.every(c=>columns.includes(c));
+ if(pairs.length!==lag.length||!pairs.every(c=>columns.includes(c))||!completeTargets&&!(allowUnlabeled&&!presentTargets.length)||pairs.length+sensor.length>32||columns.includes('lidar_x_m')!==columns.includes('lidar_y_m'))return undefined;
+ // Keep the generated column order so frozen-model CSV reload is stable.
+ return {features:columns.filter(c=>pairs.includes(c)||sensor.includes(c)),targets:columns.filter(c=>targets.includes(c)),channels,history};
+}
 export const CANVAS_DATASET_DEFAULTS:Params={
  panelMode:'selected',targetSource:'ue',humanName:'',sampling:'random',
  offsetXMin:-3,offsetXMax:3,offsetYMin:-3,offsetYMax:3,offsetZMin:0,offsetZMax:0,
@@ -51,10 +81,12 @@ export function suggestedBeamFeatures(dataset?:MLDataset):string[]|undefined{
  return [...DATASET_REGRESSION_FEATURES];
 }
 
-export interface DatasetSuggestion {features:string[];target:string;task:MLTask;canvas:boolean}
+export interface DatasetSuggestion {features:string[];target:string;targets?:string[];task:MLTask;canvas:boolean;csi?:boolean}
 export function suggestedDatasetConfig(dataset?:MLDataset):DatasetSuggestion|undefined{
  if(!dataset)return undefined;
  const cols=dataset.columns,provenance=datasetProvenance(dataset);
+ const csi=csiDatasetColumns(cols);
+ if(csi)return {features:csi.features,target:csi.targets[0],targets:csi.targets,task:'regression',canvas:false,csi:true};
  // Recognise the native canvas column signature after CSV reload, when
  // provenance is no longer available. Do not recommend post-steering metrics.
  if(['beam_azimuth_deg','best_ris_index','sample_index','channel_seed','ris1_engine','ris1_snr_db',...CANVAS_DATASET_FEATURES].every(c=>cols.includes(c))){
@@ -89,10 +121,10 @@ export const CATALOG:Entry[]=[
  {type:'camera',label:'Camera input',group:'Sensor & AI',initials:'CAM',description:'Planned RGB / depth sensor',params:{fps:30},ports:[output('sensor','Frames')],planned:true},
  {type:'radar',label:'Radar input',group:'Sensor & AI',initials:'RAD',description:'Ideal range / Doppler in ISAC reference',params:{range:30},ports:[output('sensor','Returns')]},
  {type:'data-input',label:'Dataset input (CSV)',group:'Sensor & AI',initials:'DATA',description:'Local tabular data for a predictor',params:{},ports:[output('sensor','Rows')]},
- {type:'dataset-generator',label:'Dataset Generator',group:'Sensor & AI',initials:'GEN',description:'Canvas scenarios or native CLI beam data',params:{mode:'ris-aware',samples:100,seed:42,...CANVAS_DATASET_DEFAULTS,distanceMin:5,distanceMax:7,maxDeflection:180,xMin:0,xMax:20,yMin:0,yMax:20,zMin:.5,zMax:3,binsX:13,binsY:13,binsZ:3,txPower:20,apGain:3,ueGain:3,bandwidthMHz:20,noiseFigure:6,frequencyGHz:5.8,risElements:16,phaseBits:2,scanStep:5,scenario:1,apX:8,apY:10,apZ:.5,risX:15,risY:10,risZ:0},ports:[output('sensor','Rows')]},
+ {type:'dataset-generator',label:'Dataset Generator',group:'Sensor & AI',initials:'GEN',description:'Canvas RF, temporal CSI or native CLI data',params:{mode:'ris-aware',samples:100,seed:42,...CANVAS_DATASET_DEFAULTS,...CSI_DATASET_DEFAULTS,distanceMin:5,distanceMax:7,maxDeflection:180,xMin:0,xMax:20,yMin:0,yMax:20,zMin:.5,zMax:3,binsX:13,binsY:13,binsZ:3,txPower:20,apGain:3,ueGain:3,bandwidthMHz:20,noiseFigure:6,frequencyGHz:5.8,risElements:16,phaseBits:2,scanStep:5,scenario:1,apX:8,apY:10,apZ:.5,risX:15,risY:10,risZ:0},ports:[output('sensor','Rows')]},
  {type:'features',label:'Preprocessing',group:'Sensor & AI',initials:'FX',description:'Train-only scaling / reference features',params:{method:'standardize'},ports:[input('sensor','Sensor'),output('ml','Features')]},
  {type:'ml',label:'Reference ML inference',group:'Sensor & AI',initials:'ML',description:'Template-specific ML estimator',params:{model:'reference'},ports:[input('ml','Features'),output('control','Estimate')]},
- {type:'ml-predictor',label:'ML Predictor',group:'Sensor & AI',initials:'MLP',description:'Train or run a frozen tabular model',params:{algorithm:'decision-tree',task:'classification',features:'range_m,azimuth_deg',targets:'beam_index',groupColumn:'',testFraction:.25,seed:42},ports:[input('ml','Features'),output('control','Prediction')]},
+ {type:'ml-predictor',label:'ML Predictor',group:'Sensor & AI',initials:'MLP',description:'Train or run a frozen tabular model',params:{algorithm:'decision-tree',task:'classification',features:'range_m,azimuth_deg',targets:'beam_index',groupColumn:'',splitMode:'auto',testFraction:.25,seed:42},ports:[input('ml','Features'),output('control','Prediction')]},
  {type:'prediction-output',label:'Prediction output',group:'Sensor & AI',initials:'OUT',description:'Inspect / export predicted values',params:{},ports:[input('control','Prediction')]},
  {type:'controller',label:'Beam controller',group:'Sensor & AI',initials:'CTL',description:'Adaptive beam control',params:{policy:'adaptive',predictionRow:0,target:''},ports:[input('control','Estimate'),output('control','Phase')]}
 ];
@@ -103,7 +135,22 @@ export function makeLink(source:string,target:string,sourceHandle='rf-out',targe
 export const blank=():Project=>({version:1,name:'Untitled project',nodes:[],edges:[],settings:{...settings}});
 export function preset(key:string):Project{
  const p=blank();
- if(key==='canvas-dataset'){
+ if(key==='csi-dataset'){
+ p.name='Temporal CSI forecasting & ML';
+ p.settings={...p.settings,engine:'simris',frequencyGHz:28};
+ const features=Array.from({length:4},(_,i)=>['lag'+i+'_ris1_re','lag'+i+'_ris1_im']).flat();
+ p.nodes=[
+  {...createComponent('ap','AP1',1,5,25,90,{freqGHz:28}),z:1.5},
+  {...createComponent('ris','RIS1',6,2,250,90,{freqGHz:28,arraySize:4}),z:1.5},
+  {...createComponent('ue','UE1',3,5,475,90),z:1.2},
+  createComponent('dataset-generator','GEN1',0,0,25,310,{mode:'csi-time-series',samples:64}),
+  createComponent('features','FEAT1',0,0,250,310),
+  createComponent('ml-predictor','PRED1',0,0,475,310,{algorithm:'ridge',task:'regression',features:features.join(','),targets:'future_ris1_re,future_ris1_im',splitMode:'auto'}),
+  createComponent('prediction-output','OUT1',0,0,700,310)
+ ];
+ p.edges=[makeLink('AP1','RIS1'),makeLink('RIS1','UE1'),makeLink('GEN1','FEAT1','sensor-out','sensor-in'),makeLink('FEAT1','PRED1','ml-out','ml-in'),makeLink('PRED1','OUT1','control-out','control-in')];
+ p.selection={ap:'AP1',ris:'RIS1',ue:'UE1'};
+ }else if(key==='canvas-dataset'){
  p.name='Canvas scenario generation & ML';
  p.nodes=[
   {...createComponent('ap','AP1',1,5,25,90),z:1.5},{...createComponent('ris','RIS1',6,2,245,10),z:1.5},

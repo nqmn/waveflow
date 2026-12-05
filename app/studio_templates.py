@@ -15,6 +15,8 @@ _MANIFEST = (
     "10-liu-2024", "11-vordonis-2025",
     "12-nazar-channel", "13-nazar-gnn", "14-deepsense-lidar",
     "15-zakeri-kd", "16-sigma-isac", "17-jrdb-human",
+    "18-csi-basic", "19-csi-mobility", "20-csi-multi-ris",
+    "21-csi-lidar", "22-csi-predictive-beam",
 )
 _SCHEMA = 1
 

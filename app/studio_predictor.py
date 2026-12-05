@@ -151,8 +151,11 @@ def _config(data):
     if group:
         _string(group, "Group column")
         _require(group not in fields and group not in targets, "Group column must not be used as a feature or target")
+    split_mode = p.get("splitMode", "auto")
+    _require(isinstance(split_mode, str) and split_mode in {"auto", "group", "chronological"},
+             "splitMode must be auto, group or chronological")
     cfg = {"algorithm": algorithm, "task": task, "features": fields, "targets": targets,
-           "method": method, "groupColumn": group,
+           "method": method, "groupColumn": group, "splitMode": split_mode,
            "seed": _number(p.get("seed", 42), "Predictor seed", 0, 2**32 - 1, integer=True),
            "testFraction": _number(p.get("testFraction", .2), "Test fraction", .1, .5)}
     beam = None
@@ -525,14 +528,30 @@ def run_predictor(data):
     action = data.get("action")
     _require(action in {"ml-train", "ml-predict"}, "Predictor action must be ml-train or ml-predict")
     training = action == "ml-train"
+    from app.studio_csi_sequence import (
+        is_raw_csi, is_csi_sequence, validate_sequence, validate_model_contract,
+        split_sequence, csi_scores,
+    )
+    dataset = _dict(data.get("dataset"), "Dataset")
+    _require(not is_raw_csi(dataset),
+             "Prepare raw CSI into history/future windows (csi-window) before training or prediction")
     x, y, groups = _dataset(data, cfg, training)
+    csi = validate_sequence(dataset, cfg, training, _number) if is_csi_sequence(dataset) else None
+    if csi is not None:
+        _require(beam is None, "Complex CSI targets cannot be sent to the predicted-azimuth beam controller")
+        groups = csi.groups if training else None
+    elif cfg["splitMode"] != "auto" and training:
+        _require(cfg["splitMode"] == "group" and groups is not None,
+                 "Chronological splitting requires CSI sequence windows; grouped tabular splitting needs groupColumn")
     warnings = ["Tabular ML evaluates supplied features and labels; it does not authenticate measured data or execute live sensors.",
                 "Inference latency is measured host wall-clock time, including artifact validation and transform (batch average), not a device benchmark."]
     # Native CLI builder columns can expose the geometric target directly or
     # describe an already aligned link. Do not imply an independent RF predictor.
-    dataset = data["dataset"]
     is_canvas = {"sample_index", "channel_seed", "best_ris_index", "beam_azimuth_deg", "best_snr_db"}.issubset(dataset["columns"])
-    if is_canvas:
+    if csi is not None:
+        warnings.append("CSI forecasting uses only historical CSI and optional observed sensor coordinates. Time and trajectory IDs define splitting, not model features. Generated or imported CSI does not authenticate physical measurements.")
+        warnings.append("NMSE is pooled over selected CSI components and supplied truth energy; a null dB value means undefined or exact zero error. Complex RMSE and per-channel metrics require paired real and imaginary components. Complex RMSE is reported in dataset-scaled and physical channel units.")
+    elif is_canvas:
         warnings.append("Canvas dataset labels are simulated automatic-geometry outputs. Suggested position features assume independent position sensing, not a UE-blind RF predictor. Row holdout within one scene does not validate a new scene or hardware.")
         diagnostics = {"best_ris_index", "beam_azimuth_deg", "best_snr_db", "sample_index", "channel_seed"}
         if any(f in diagnostics or f.startswith("ris") and f.endswith(("_snr_db", "_power_dbm", "_applied_azimuth_deg", "_normal_deg", "_engine", "_fallback", "_wall_loss_db")) for f in cfg["features"]):
@@ -551,9 +570,16 @@ def run_predictor(data):
     result = {"algorithm": cfg["algorithm"], "task": cfg["task"], "feature_count": len(cfg["features"]),
               "target_count": len(cfg["targets"]), "features": cfg["features"], "targets": cfg["targets"],
               "training_performed": training}
+    if csi is not None:
+        result.update(csi.contract)
+    purged, split_details = np.asarray([], dtype=int), {}
     if training:
         try:
-            train, test, strategy, group_overlap, feature_overlap = _split(x, y, groups, cfg)
+            if csi is not None:
+                train, test, strategy, group_overlap, feature_overlap, purged, split_details = split_sequence(
+                    x, y, csi, cfg, _split)
+            else:
+                train, test, strategy, group_overlap, feature_overlap = _split(x, y, groups, cfg)
         except ImportError:
             raise ValidationError("Install WaveFlow's web extra for scikit-learn predictor support") from None
         prep = _preprocess(x[train], cfg["method"])
@@ -563,20 +589,37 @@ def run_predictor(data):
         model = {"schema": MODEL_SCHEMA, "algorithm": cfg["algorithm"], "task": cfg["task"],
                  "features": cfg["features"], "targets": cfg["targets"],
                  "preprocessing": prep, "parameters": parameters}
+        if csi is not None:
+            model["csi_sequence"] = csi.contract
         result.update({"train_rows": len(train), "test_rows": len(test), "split_strategy": strategy,
                        "group_overlap": group_overlap, "duplicate_feature_overlap": feature_overlap,
                        "seed": cfg["seed"]})
         artifacts["split"] = {"train_indices": train.tolist(), "test_indices": test.tolist(),
-                              "strategy": strategy, "seed": cfg["seed"], "group_column": cfg["groupColumn"],
+                              "strategy": strategy, "seed": cfg["seed"],
+                              "group_column": "trajectory_id" if csi is not None else cfg["groupColumn"],
                               "dataset_sha256": sha256(_canonical(data["dataset"])).hexdigest()}
         if groups is not None:
-            artifacts["split"].update(train_groups=sorted(set(groups[train])), test_groups=sorted(set(groups[test])))
-        if groups is None:
+            artifacts["split"].update(train_groups=sorted(set(map(str, groups[train]))),
+                                      test_groups=sorted(set(map(str, groups[test]))))
+        if csi is not None:
+            result.update(split_details)
+            artifacts["split"].update(split_details, purged_indices=purged.tolist())
+            if strategy == "csi-chronological-purged":
+                warnings.append("Chronological holdout tests later nonoverlapping time windows within the same trajectory, not generalization to an unseen trajectory/site.")
+            else:
+                warnings.append("Trajectory holdout tests disjoint declared trajectories; it does not establish independence across installation sites or authenticate imported trajectory IDs.")
+            if feature_overlap:
+                warnings.append("Some disjoint temporal windows have identical observed feature values; report this separately from frame overlap.")
+        elif groups is None:
             warnings.append("No capture/group IDs supplied. Row holdout (or duplicate-feature grouping) cannot establish independence across sessions or trajectories.")
         warnings.extend(notes)
         index = test
     else:
         model = _dict(data.get("predictor_model"), "Frozen predictor model")
+        if csi is not None:
+            validate_model_contract(csi, model)
+        else:
+            _require("csi_sequence" not in model, "Frozen CSI model requires prepared CSI sequence data")
         index = np.arange(len(x))
         result.update({"train_rows": 0, "test_rows": 0, "split_strategy": "frozen-inference"})
         warnings.append("Frozen model used without refitting. Scores on supplied truth do not establish independence from the original training dataset.")
@@ -589,6 +632,8 @@ def run_predictor(data):
     elapsed = (perf_counter() - start) * 1e3
     metrics = _scores(y[index] if y is not None else None, pred, cfg)
     result.update(metrics)
+    if csi is not None:
+        result.update(csi_scores(csi, dataset, cfg, index, y[index] if y is not None else None, pred, _number))
     result.update({"predicted_rows": len(index), "scored_rows": len(index) if y is not None else 0,
                    "inference_ms": elapsed, "inference_latency_ms_per_row": elapsed / len(index),
                    "model_bytes": len(encoded), "model_sha256": sha256(encoded).hexdigest()})
