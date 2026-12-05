@@ -167,7 +167,7 @@ def main():
             page.keyboard.press("Escape")
             page.get_by_role("dialog").wait_for(state="hidden")
             page.locator(".menubar input[type=file]").set_input_files(str(saved))
-            page.wait_for_function("document.querySelectorAll('.react-flow__node').length === 5")
+            expect(page.locator(".react-flow__node")).to_have_count(5)
             print("PASS project export/import", flush=True)
             preset("indoor")
             page.get_by_label("Search component library").fill("Camera")

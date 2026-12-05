@@ -3199,3 +3199,4 @@ Change budget: isolated RF, sensing, specialized model, CSI adapters; minimal ex
 - Full regression 1,069 passed, 1 skipped, 2 pre-existing warnings; 47 new tests. Browser reference 22/22, graph smoke eight stages, wizard 12/12, frontend typecheck/build and wheel inclusion passed.
 - 71 authenticated browser screenshots refreshed; report in docs/studio/template-migration-parity.json. No production deployment or main merge; hosted CI status separate.
 - Specialized methods remain bounded batch algorithms, not arbitrary continuous feedback, general coherent/serial propagation or proof of new measured accuracy.
+- Additional browser regressions: access, visual, mounted paths and general Studio passed. Replaced an eval-based import wait in the older browser harness with a locator count assertion after CSP blocked eval; security policy unchanged and retry passed.
