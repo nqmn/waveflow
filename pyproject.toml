@@ -40,6 +40,7 @@ web = [
     "waitress",
     "scikit-rf",
     "threadpoolctl",
+    "scikit-learn",
 ]
 vision = [
     "opencv-python",

@@ -2972,3 +2972,29 @@ Change budget: additive adapters, focused converters, six reference manifests, s
 - Synthetic GNN location ablation and data-free KD underperform their controls. These are honest reduced experiments; exact original model/weights/data not replicated.
 - DeepSense and JRDB require registered access; no real dataset or third-party code was copied. The import paths and generated analytical fixtures are tested; measured-data performance remains unvalidated.
 - Feature branch only; no main, tag, release or merge changes.
+
+## Task: Reusable independent ML Predictor and Studio component audit
+Mode: Standard
+Risk: Medium
+Confidence: Guarded
+Operational risk: Contained / Trivial
+Affected: Studio-only typed data graph, portable ML artifact, controller bridge, GUI and documentation.
+Consumers: Existing Studio API and reference catalog (additive; all 17 preserved).
+Rollback plan: Revert feature-branch commit; no main/release or core model changes.
+Change budget: isolated predictor module and tests, additive Studio dispatch/beam bridge, catalog/GUI, dependency extras, docs and screenshots.
+[A: Generic MVP uses numeric tabular features and supervised labels; native core model registry remains separate. No JTMKVision dependency, arbitrary code, pickle imports or arbitrary graph execution.]
+
+### Steps
+- [x] Discover catalog, native predictor registry and reference actions.
+- [x] Implement generic train/predict graph and real optional RF bridge.
+- [x] Integrate user-facing data/model import/export, GUI and CLI.
+- [x] Audit component execution scope, run regressions and document screenshots.
+- [x] Prepare verified commit for existing feat/waveflow-studio-v2.1 only; remote verification follows upload.
+
+### Review
+- 749 pytest tests passed (56 new), with two existing pytest deprecation warnings.
+- 51 model tests include independent estimator parity for all ten valid algorithm/task pairs; 5 API tests verify CLI, native RF parity and invalid graph/controller/cap handling.
+- Real-browser predictor workflow, artifact/project round-trip, native beam workflow, all 17 reference smoke cases and 13 original Studio smoke cases pass. Five new GUI screenshots captured.
+- Vite production build and wheel contents verified (17 manifests, predictor modules, GUI assets). Existing chunk-size warning remains.
+- Separate native CLI ML registry, general sensor and waveform graph, fixed-panel phase actuation, ONNX and live hardware remain out of scope; see docs/STUDIO_COMPONENTS.md. No third-party dataset or JTMKVision dependency. Both preset datasets are synthetic.
+- Feature branch only; no main/merge/tag/release changes.

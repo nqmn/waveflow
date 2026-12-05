@@ -110,3 +110,18 @@
 .research-phase .phase-display svg{max-width:65%;height:100%;width:auto}
 
 .dataset-note{border:1px solid var(--border);background:var(--panel);padding:12px;margin:10px 0;border-left:3px solid var(--accent);font-size:12px;line-height:1.5}.dataset-note p{margin:6px 0;color:var(--muted)}.dataset-note a{color:var(--accent);display:inline-flex;gap:5px;align-items:center}.dataset-note h3{margin:0 0 6px}
+
+/* Explicit standalone ML workflow controls */
+.ml-context{flex-wrap:wrap;min-height:53px;border-left:3px solid #905ad8}
+.ml-context .ml-summary{flex:1 1 220px;min-width:190px}
+.ml-context .ml-summary>svg{color:#905ad8}
+.ml-context .ml-summary b{max-width:none}
+.ml-context .ml-summary small{white-space:normal;line-height:1.5}
+.ml-context .ml-controls{flex:0 1 auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ml-context .ml-icon{padding-inline:7px}
+.ml-inspector p{font-size:11px;line-height:1.5;color:var(--muted);margin:6px 0}
+.ml-inspector .ml-columns{overflow-wrap:anywhere;border:1px solid var(--border);background:var(--canvas);border-radius:4px;padding:6px;font-family:Consolas,monospace;font-size:10px}
+.ml-inspector p b{color:var(--text)}
+.ml-model-note{border-left:3px solid #905ad8}
+.ml-model-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px}
+@media(max-width:1000px){.ml-context{gap:7px}.ml-context .ml-summary{flex-basis:100%}.ml-context .ml-controls{flex:1}}

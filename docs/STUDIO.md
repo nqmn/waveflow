@@ -79,6 +79,8 @@ Type a command and press Enter. The console uses the current GUI project.
 | `direct` / `sweep` / `paths` | Direct, sweep and path analysis |
 | `waveform` / `cascade` | Run OFDM or RF cascade |
 | `validate` | Run topology validation |
+| `ml-train` / `ml-predict` | Train and run a frozen ML Predictor |
+| `ml-beam-evaluate` | Evaluate a wired predicted-azimuth RF link |
 | `clear` | Clear the console |
 
 Use Up/Down for command history. The console is a bounded WaveFlow command interpreter, not an operating-system shell.
@@ -87,7 +89,59 @@ Use Up/Down for command history. The console is a bounded WaveFlow command inter
 
 ![Synthetic LiDAR reference schematic](studio/references/05-lidar-human-schematic.jpg)
 
-Open **Reference templates** for 17 reproducible experiments with fixed criteria, actual results, tolerances and exportable evidence. LiDAR human localization, tracking and ML beam selection run on generated data through specific research actions; DeepSense and JRDB also support bounded local dataset import. SiGMA includes ideal range/Doppler radar only. Camera remains design-only; arbitrary sensor/control graph execution and live sensor integration are not supported. See the [reference experiment guide](STUDIO_TEMPLATES.md).
+Open **Reference templates** for 17 reproducible experiments with fixed criteria, actual results, tolerances and exportable evidence. LiDAR human localization, tracking and ML beam selection run on generated data through specific research actions; DeepSense and JRDB also support bounded local dataset import. SiGMA includes ideal range/Doppler radar only. Camera remains design-only; arbitrary sensor/control graph execution and live sensor integration are not supported. The standalone tabular ML graph below is an explicit bounded execution path. See the [reference experiment guide](STUDIO_TEMPLATES.md).
+
+## 8. Standalone ML Predictor
+
+WaveFlow trains and runs models locally. No JTMKVision or external training
+service is required. Choose **ML Predictor workflow** in the presets, or
+drag and wire **Dataset input (CSV) → Preprocessing → ML Predictor → Prediction Output**.
+
+![Generic standalone ML predictor workflow](studio/ml/01-predictor-schematic.jpg)
+
+1. Select **Import CSV** (a local file with a header), or use the clearly labelled synthetic example.
+2. Select the Preprocessing block: standardize, minmax, or none.
+3. Select ML Predictor: choose classification or regression, algorithm, comma-separated
+   feature and target column names, group column (optional), held-out fraction and seed.
+4. Select **Train model**. Inspect the held-out results. Use **Use trained model** to attach
+   the frozen JSON model to the editable project. Export it separately if desired.
+5. Import a new CSV with the same feature columns (targets optional) and click
+   **Run prediction**. The attached model applies its saved preprocessing without fitting again.
+
+![Held-out ML metrics](studio/ml/02-predictor-training.jpg)
+
+![Frozen model prediction on new feature rows](studio/ml/03-predictor-inference.jpg)
+
+Supported algorithms: Decision Tree, Random Forest, k-NN and MLP
+(classification/regression); Logistic Regression (classification only);
+Ridge (regression only). Regression supports multiple numeric targets.
+Numeric input features, local CSV (maximum 5,000 rows, 64 columns, 32 features; 8–5,000 rows for training), group-disjoint evaluation where group
+IDs are supplied. A random row split alone does not establish independent
+scenes. The synthetic example is not a measured dataset. The model JSON
+contains fitted numeric parameters and preprocessing; no arbitrary
+code, pickle, ONNX or PyTorch model loading. Save Project preserves the
+attached table and model; keep sensitive input and trained artifacts local.
+
+### ML-driven beam evaluation
+
+Choose **ML beam regression workflow** or wire one Predictor control output
+to a Beam Controller and connect it to a RIS control input. The RF chain
+must explicitly contain a unique AP → RIS → UE connection. Set controller
+policy to `predicted-azimuth`; select a regression target in absolute
+azimuth degrees (RIS +X reference) and the zero-based prediction row.
+Train, attach the frozen model and use an independent feature-only CSV
+observed for the physical scene. Select **Evaluate ML beam**.
+
+![ML controller and native RIS connection](studio/ml/04-ml-beam-schematic.jpg)
+
+![Native RF comparison of predicted and geometric beam](studio/ml/05-ml-beam-results.jpg)
+
+The same native RF engine and geometry evaluate the learned angle and the
+geometric baseline. Inspect commanded/applied angle, circular angle error,
+SNR, regret, model fallback and phase preview. This is not a fixed-panel
+per-element phase executor, hardware validation, or a generic RF graph
+runtime. Classification beam IDs are not silently interpreted as degrees.
+See the [component audit and roadmap](STUDIO_COMPONENTS.md).
 
 ## Development
 
@@ -105,6 +159,7 @@ Optional browser smoke test and screenshot reproduction from the repository root
 pip install playwright
 python -m playwright install chromium
 python tools/studio_smoke.py --screenshots
+python tools/studio_predictor_smoke.py --screenshots
 ```
 
 Design references: [RFChain](https://github.com/Muhammad-Yunus/RFChain), [React Flow](https://reactflow.dev/), [scikit-rf](https://scikit-rf.org/), [GNU Radio Companion](https://wiki.gnuradio.org/index.php/GNURadioCompanion), [SystemVue](https://www.keysight.com/us/en/products/software/pathwave-design-software/pathwave-system-design.html), and [Sionna](https://nvlabs.github.io/sionna/). Studio has an original interface, using React Flow and scikit-rf directly. See [third-party frontend notices](../studio/public/THIRD_PARTY_NOTICES.txt).

@@ -1,11 +1,23 @@
 export type Domain = 'rf' | 'sensor' | 'ml' | 'control';
 export type Port = { id: string; label: string; domain: Domain; dir: 'in'|'out' };
-export type Kind = 'ap'|'ris'|'ue'|'wall'|'rf-source'|'amp'|'filter'|'attenuator'|'rf-receiver'|'lidar'|'camera'|'radar'|'human'|'features'|'ml'|'controller';
+export type Kind = 'ap'|'ris'|'ue'|'wall'|'rf-source'|'amp'|'filter'|'attenuator'|'rf-receiver'|'lidar'|'camera'|'radar'|'human'|'features'|'ml'|'controller'|'data-input'|'ml-predictor'|'prediction-output';
 export type Params = Record<string, string|number|boolean>;
 export interface Component { id:string; type:Kind; name:string; x:number; y:number; z:number; dx:number; dy:number; params:Params }
 export interface Link { id:string; source:string; target:string; sourceHandle:string; targetHandle:string }
 export interface Selection {ap:string;ris:string;ue:string}
-export interface Project { version:1; name:string; nodes:Component[]; edges:Link[]; settings:Settings; selection?:Selection; referenceTemplateId?:string; dataset?:Record<string,unknown> }
+export interface Project { version:1; name:string; nodes:Component[]; edges:Link[]; settings:Settings; selection?:Selection; referenceTemplateId?:string; dataset?:Record<string,unknown>; predictor_model?:PredictorArtifact }
+export type MLTask='classification'|'regression';
+export const ML_ALGORITHMS=['decision-tree','random-forest','logistic','ridge','knn','mlp'] as const;
+export type MLAlgorithm=typeof ML_ALGORITHMS[number];
+export type PreprocessMethod='standardize'|'minmax'|'none';
+export interface PredictorArtifact extends Record<string,unknown> {
+ schema:'waveflow-predictor-v1'; algorithm:MLAlgorithm; task:MLTask; features:string[];targets:string[];
+ preprocessing:{method:PreprocessMethod;offset:number[];scale:number[]};parameters:unknown
+}
+export interface MLDataset extends Record<string,unknown> {schema:'waveflow-ml-v1';columns:string[];rows:(number|string)[][];source_kind?:string}
+export const isMLDataset=(dataset?:Record<string,unknown>):dataset is MLDataset=>dataset?.schema==='waveflow-ml-v1';
+export const ML_ACTIONS=['ml-train','ml-predict','ml-beam-evaluate'] as const;
+export const isMLAction=(a:string)=>ML_ACTIONS.some(action=>action===a);
 export interface Settings { engine:'lightris'|'simris'; seed:number; sweepAlgorithm:string; fov:number; step:number; pathAlgorithm:string; environment:string; scenario:number; frequencyGHz:number }
 export interface Entry { type:Kind; label:string; group:string; initials:string; description:string; params:Params; ports:Port[]; planned?:boolean }
 const input=(domain:Domain,label:string=domain,id=domain+'-in'):Port=>({id,label,domain,dir:'in'});
@@ -25,9 +37,12 @@ export const CATALOG:Entry[]=[
  {type:'lidar',label:'LiDAR input',group:'Sensor & AI',initials:'LID',description:'Synthetic / imported LiDAR point clouds',params:{range:20,scanRate:10},ports:[output('sensor','Points')]},
  {type:'camera',label:'Camera input',group:'Sensor & AI',initials:'CAM',description:'Planned RGB / depth sensor',params:{fps:30},ports:[output('sensor','Frames')],planned:true},
  {type:'radar',label:'Radar input',group:'Sensor & AI',initials:'RAD',description:'Ideal range / Doppler in ISAC reference',params:{range:30},ports:[output('sensor','Returns')]},
- {type:'features',label:'Preprocessing',group:'Sensor & AI',initials:'FX',description:'Reference feature extraction',params:{method:'custom'},ports:[input('sensor','Sensor'),output('ml','Features')]},
- {type:'ml',label:'ML inference',group:'Sensor & AI',initials:'ML',description:'Reference ML estimator',params:{model:'reference'},ports:[input('ml','Features'),output('control','Estimate')]},
- {type:'controller',label:'Beam controller',group:'Sensor & AI',initials:'CTL',description:'Adaptive beam control',params:{policy:'adaptive'},ports:[input('control','Estimate'),output('control','Phase')]}
+ {type:'data-input',label:'Dataset input (CSV)',group:'Sensor & AI',initials:'DATA',description:'Local tabular data for a predictor',params:{},ports:[output('sensor','Rows')]},
+ {type:'features',label:'Preprocessing',group:'Sensor & AI',initials:'FX',description:'Train-only scaling / reference features',params:{method:'standardize'},ports:[input('sensor','Sensor'),output('ml','Features')]},
+ {type:'ml',label:'Reference ML inference',group:'Sensor & AI',initials:'ML',description:'Template-specific ML estimator',params:{model:'reference'},ports:[input('ml','Features'),output('control','Estimate')]},
+ {type:'ml-predictor',label:'ML Predictor',group:'Sensor & AI',initials:'MLP',description:'Train or run a frozen tabular model',params:{algorithm:'decision-tree',task:'classification',features:'range_m,azimuth_deg',targets:'beam_index',groupColumn:'',testFraction:.25,seed:42},ports:[input('ml','Features'),output('control','Prediction')]},
+ {type:'prediction-output',label:'Prediction output',group:'Sensor & AI',initials:'OUT',description:'Inspect / export predicted values',params:{},ports:[input('control','Prediction')]},
+ {type:'controller',label:'Beam controller',group:'Sensor & AI',initials:'CTL',description:'Adaptive beam control',params:{policy:'adaptive',predictionRow:0,target:''},ports:[input('control','Estimate'),output('control','Phase')]}
 ];
 export const catalog=(k:Kind)=>CATALOG.find(e=>e.type===k)!;
 export const settings:Settings={engine:'lightris',seed:42,sweepAlgorithm:'coarse-fine',fov:60,step:10,pathAlgorithm:'dijkstra',environment:'indoor',scenario:1,frequencyGHz:5.8};
@@ -36,7 +51,17 @@ export function makeLink(source:string,target:string,sourceHandle='rf-out',targe
 export const blank=():Project=>({version:1,name:'Untitled project',nodes:[],edges:[],settings:{...settings}});
 export function preset(key:string):Project{
  const p=blank();
- if(key==='cascade'){
+ if(key==='ml-beam'){
+ p.name='ML beam regression · synthetic example';
+ p.nodes=[createComponent('data-input','DATA1',0,0,20,80),createComponent('features','FEAT1',0,0,235,80),createComponent('ml-predictor','PRED1',0,0,450,80,{algorithm:'ridge',task:'regression',features:'measured_bearing_deg,range_m',targets:'azimuth_deg',groupColumn:'capture_group'}),createComponent('controller','CTL1',0,0,665,80,{policy:'predicted-azimuth',predictionRow:0,target:'azimuth_deg'}),createComponent('prediction-output','OUT1',0,0,665,-90),createComponent('ap','AP1',0,2,235,290),createComponent('ris','RIS1',5,2,665,290),createComponent('ue','UE1',8,8,880,290)];
+ p.edges=[makeLink('DATA1','FEAT1','sensor-out','sensor-in'),makeLink('FEAT1','PRED1','ml-out','ml-in'),makeLink('PRED1','CTL1','control-out','control-in'),makeLink('PRED1','OUT1','control-out','control-in'),makeLink('CTL1','RIS1','control-out','control-in'),makeLink('AP1','RIS1'),makeLink('RIS1','UE1')];
+ p.dataset=demoMLBeamDataset();
+ }else if(key==='ml-predictor'){
+ p.name='ML Predictor · synthetic example';
+ p.nodes=[createComponent('data-input','DATA1',0,0,30,110),createComponent('features','FEAT1',0,0,245,110),createComponent('ml-predictor','PRED1',0,0,465,110,{groupColumn:'capture_group'}),createComponent('prediction-output','OUT1',0,0,685,110)];
+ p.edges=[makeLink('DATA1','FEAT1','sensor-out','sensor-in'),makeLink('FEAT1','PRED1','ml-out','ml-in'),makeLink('PRED1','OUT1','control-out','control-in')];
+ p.dataset=demoMLDataset();
+ }else if(key==='cascade'){
  p.name='RF receive cascade';
  p.nodes=[createComponent('rf-source','SRC1',0,0,40,90),createComponent('amp','LNA1',0,0,270,90),createComponent('filter','BPF1',0,0,500,90),createComponent('rf-receiver','RX1',0,0,730,90)];
  p.edges=p.nodes.slice(1).map((n,i)=>makeLink(p.nodes[i].id,n.id));
@@ -75,8 +100,72 @@ export function parseProject(value:unknown):Project{
  if(!['lightris','simris'].includes(project.settings.engine)||!Number.isInteger(project.settings.seed)||project.settings.seed<0||!Number.isFinite(project.settings.fov)||project.settings.fov<1||project.settings.fov>180||!Number.isFinite(project.settings.step)||project.settings.step<=0||!Number.isFinite(project.settings.frequencyGHz)||project.settings.frequencyGHz<=0)throw Error('Invalid simulation settings.');
  if(v.referenceTemplateId!==undefined){if(typeof v.referenceTemplateId!=='string'||v.referenceTemplateId.length>128||!/^[a-z0-9_-]+$/i.test(v.referenceTemplateId))throw Error('Invalid reference template ID.');project.referenceTemplateId=v.referenceTemplateId;}
  if(v.selection!==undefined){const sel=v.selection;if(!sel||typeof sel!=='object'||!['ap','ris','ue'].every(k=>typeof sel[k as keyof Selection]==='string'))throw Error('Invalid endpoint selection.');project.selection={ap:sel.ap,ris:sel.ris,ue:sel.ue};}
- if(v.dataset!==undefined){if(!v.dataset||typeof v.dataset!=='object'||Array.isArray(v.dataset)||!['waveflow-deepsense-v1','waveflow-jrdb-v1'].includes(String(v.dataset.schema)))throw Error('Unsupported dataset schema.');project.dataset=v.dataset;}
+ if(v.dataset!==undefined){if(!v.dataset||typeof v.dataset!=='object'||Array.isArray(v.dataset)||!['waveflow-deepsense-v1','waveflow-jrdb-v1','waveflow-ml-v1'].includes(String(v.dataset.schema)))throw Error('Unsupported dataset schema.');project.dataset=isMLDataset(v.dataset)?parseMLDataset(v.dataset):v.dataset;}
+ if(v.predictor_model!==undefined)project.predictor_model=parsePredictorArtifact(v.predictor_model);
  const edgeIds=new Set<string>();
  for(const e of v.edges){if(!e||typeof e.id!=='string'||edgeIds.has(e.id)||!validConnection(project,e))throw Error('Invalid or duplicate connection in project.');edgeIds.add(e.id);project.edges.push(e);}
  return project;
+}
+
+
+// Keep CSV local; infer finite decimal numeric cells, retaining e.g. capture IDs
+// and class text. There are no formulas, dynamic expressions or remote paths.
+const CSV_NUMBER=/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+const MAX_ML_ROWS=5000, MAX_ML_COLUMNS=64;
+export function parseMLDataset(value:unknown):MLDataset{
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Expected a tabular ML dataset.');
+ const d=value as Partial<MLDataset>;
+ if(d.schema!=='waveflow-ml-v1'||!Array.isArray(d.columns)||d.columns.length<1||d.columns.length>MAX_ML_COLUMNS||!Array.isArray(d.rows)||d.rows.length<1||d.rows.length>MAX_ML_ROWS)throw Error('ML datasets require 1–5000 rows and 1–64 columns.');
+ const cols=d.columns;
+ if(!cols.every(c=>typeof c==='string'&&c.trim()===c&&c.length>0&&!c.includes(','))||new Set(cols).size!==cols.length)throw Error('CSV column names must be non-empty, unique, and not contain commas.');
+ if(!d.rows.every(row=>Array.isArray(row)&&row.length===cols.length&&row.every(cell=>typeof cell==='string'||typeof cell==='number'&&Number.isFinite(cell))))throw Error('Each row must contain a finite numeric or string value for every column.');
+ return {...d,schema:'waveflow-ml-v1',columns:cols,rows:d.rows};
+}
+export function parseMLCSV(csv:string):MLDataset{
+ const text=csv.replace(/^\uFEFF/,'');
+ const records:string[][]=[];let row:string[]=[],field='',quoted=false,closed=false;
+ const finishField=()=>{row.push(field);if(row.length>MAX_ML_COLUMNS)throw Error('CSV exceeds 64 columns.');field='';closed=false;};
+ const finishRecord=()=>{finishField();if(row.some(c=>c.trim()!==''))records.push(row);row=[];if(records.length>MAX_ML_ROWS+1)throw Error('CSV exceeds 5000 data rows.');};
+ for(let i=0;i<text.length;i++){
+  const c=text[i];if(quoted){if(c==='"'){if(text[i+1]==='"'){field+='"';i++}else{quoted=false;closed=true}}else field+=c;continue;}
+  if(c===','){finishField();continue;}
+  if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;finishRecord();continue;}
+  if(closed)throw Error('Unexpected character after closing CSV quote.');
+  if(c==='"'){if(field)throw Error('Unexpected quote in CSV field.');quoted=true;continue;}
+  field+=c;
+ }
+ if(quoted)throw Error('Unclosed quoted CSV field.');
+ if(row.length||field||closed)finishRecord();
+ if(records.length<2)throw Error('CSV must include a header and at least one data row.');
+ const columns=records[0].map(c=>c.trim());
+ const rows=records.slice(1).map(r=>r.map(cell=>{const v=cell.trim();if(CSV_NUMBER.test(v)&&Number.isFinite(Number(v)))return Number(v);return v;}));
+ return parseMLDataset({schema:'waveflow-ml-v1',columns,rows,source_kind:'user-supplied-csv'});
+}
+export function demoMLDataset():MLDataset{
+ // Analytic synthetic toy; labels are azimuth sectors, not measured RF data.
+ let state=42;const rand=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296;};
+ const rows:(number|string)[][]=[];
+ for(let g=0;g<24;g++)for(let k=0;k<6;k++){
+  const cls=k%3,az=-60+cls*60+(rand()-.5)*42,range=2+rand()*50;
+  rows.push([Number(range.toFixed(5)),Number(az.toFixed(5)),cls,'capture-'+g]);
+ }
+ return {schema:'waveflow-ml-v1',columns:['range_m','azimuth_deg','beam_index','capture_group'],rows,source_kind:'synthetic-demo'};
+}
+export function demoMLBeamDataset():MLDataset{
+ let state=155;const rand=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296;};
+ const rnd=(v:number)=>Number(v.toFixed(6)),rows:(number|string)[][]=[];
+ for(let g=0;g<24;g++)for(let k=0;k<6;k++){
+  const truth=g===0&&k===0?Math.atan2(6,3)*180/Math.PI:-65+rand()*140;
+  const range=g===0&&k===0?Math.hypot(6,3):3+25*rand();
+  const observation=truth+(rand()-.5)*4;
+  rows.push([rnd(observation),rnd(range),rnd(truth),'capture-'+g]);
+ }
+ return {schema:'waveflow-ml-v1',columns:['measured_bearing_deg','range_m','azimuth_deg','capture_group'],rows,source_kind:'synthetic-demo'};
+}
+export function parsePredictorArtifact(value:unknown):PredictorArtifact{
+ if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Expected a standalone WaveFlow predictor JSON model.');
+ const m=value as Partial<PredictorArtifact>;
+ if(m.schema!=='waveflow-predictor-v1'||!ML_ALGORITHMS.includes(m.algorithm as MLAlgorithm)||!['classification','regression'].includes(String(m.task))||!Array.isArray(m.features)||!m.features.length||!Array.isArray(m.targets)||!m.targets.length||![...m.features,...m.targets].every(v=>typeof v==='string'&&v.trim()===v&&v&&!v.includes(','))||!m.preprocessing||!['standardize','minmax','none'].includes(m.preprocessing.method)||!m.parameters||typeof m.parameters!=='object')throw Error('Unsupported predictor model metadata or schema.');
+ // Python validates all model dimensions and numeric parameters before execution.
+ return m as PredictorArtifact;
 }

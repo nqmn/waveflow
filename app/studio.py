@@ -23,7 +23,7 @@ _EXECUTION_LOCK = RLock()
 _SERVICE = ScenarioExecutionService()
 _RF_TYPES = {"rf-source", "amp", "filter", "attenuator", "rf-receiver"}
 _NODE_TYPES = _RF_TYPES | {"ap", "ris", "ue", "wall", "human", "lidar", "camera", "radar",
-                           "features", "ml", "controller"}
+                           "features", "ml", "controller", "data-input", "ml-predictor", "prediction-output"}
 _SWEEP_ALGORITHMS = {"linear", "coarse-fine", "hierarchical", "de"}
 _CLI_HELP = """WaveFlow Studio CLI — commands operate on the current project snapshot.
 help                          Show supported commands
@@ -42,6 +42,7 @@ lidar / tracking / ml-beam                         Synthetic sensor experiments
 paper / liu2024 / vordonis2025                     Published calculation replay
 nazar-channel / nazar-gnn                         LiDAR-RIS model and GNN
 deepsense / zakeri-kd / sigma-isac / jrdb-human    Sensor data and predictive experiments
+ml-train / ml-predict / ml-beam-evaluate          Wired standalone ML workflow
 This CLI does not execute OS commands, read arbitrary files, or modify the project."""
 
 
@@ -395,9 +396,15 @@ def run_project(data):
     action = data.get("action")
     if not isinstance(action, str) or action not in {
         "connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
-        "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human",
+        "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "ml-train", "ml-predict", "ml-beam-evaluate",
     }:
         raise ValidationError("Unsupported Studio action")
+    if action in {"ml-train", "ml-predict", "ml-beam-evaluate"}:
+        from app.studio_predictor import run_predictor
+        if action == "ml-beam-evaluate":
+            from app.studio_predictor_rf import evaluate_predicted_beam
+            return evaluate_predicted_beam(data, nodes, edges, run_predictor, run_project)
+        return run_predictor(data)
     # Research actions are additive adapters; their nested native link calls
     # use the existing validation, seed lock and engine selection.
     if action in {"single-beam", "phase-compare", "simris-reference"}:
@@ -507,12 +514,12 @@ def _cli(data):
         return {"output": "\n".join(lines)}
     name = {"signal": "connect", "find_paths": "paths"}.get(name, name)
     if name not in {"connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
-                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human"}:
+                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "ml-train", "ml-predict", "ml-beam-evaluate"}:
         raise ValidationError("Unsupported command. Type help for the safe Studio command list.")
     run_data = {**data, "action": name,
                 "selection": dict(_mapping(data.get("selection", {}), "Selection")),
                 "settings": dict(_mapping(data.get("settings", {}), "Settings"))}
-    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human"):
+    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "ml-train", "ml-predict", "ml-beam-evaluate"):
         valid_lengths = {0}
         kinds = []
     elif name in ("direct", "paths"):
@@ -552,14 +559,16 @@ def _execute(handler):
         if request.content_length and request.content_length > 1_000_000:
             command = data.get("command")
             command_action = command.split()[0].lower() if isinstance(command, str) and command.split() else ""
-            candidate = data.get("project") if isinstance(data.get("project"), dict) else data
-            if data.get("template_id") in ("14-deepsense-lidar", "15-zakeri-kd", "17-jrdb-human"):
-                allowed = True
+            dataset_actions = {"deepsense", "zakeri-kd", "jrdb-human", "ml-train", "ml-predict", "ml-beam-evaluate"}
+            if request.endpoint == "studio_api.api_validate_template":
+                candidate = data.get("project")
+                allowed = data.get("template_id") in ("14-deepsense-lidar", "15-zakeri-kd", "17-jrdb-human")
             else:
-                allowed = (data.get("action") in ("deepsense", "zakeri-kd", "jrdb-human")
-                           or command_action in ("deepsense", "zakeri-kd", "jrdb-human"))
-            if not allowed or not isinstance(candidate.get("dataset"), dict):
-                return jsonify(error="Project payload exceeds 1 MB (8 MB only for dataset research)"), 413
+                candidate = data
+                action = command_action if request.endpoint == "studio_api.api_cli" else data.get("action")
+                allowed = isinstance(action, str) and action in dataset_actions
+            if not allowed or not isinstance(candidate, dict) or not isinstance(candidate.get("dataset"), dict):
+                return jsonify(error="Project payload exceeds 1 MB (8 MB only for dataset/ML research)"), 413
         result = handler(data)
         return jsonify(_json_safe(result))
     except (ValidationError, ValueError, TypeError, KeyError, RuntimeError) as exc:
