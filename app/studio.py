@@ -282,6 +282,11 @@ def _sweep(net, ap, ris, ue, settings):
                       channel_model_requested=net.connect_options["channel_model"],
                       channel_model_used=engine,
                       channel_model_fallback_reason="; ".join(sorted(net.channel_fallback_reasons)) or None)
+    if result.get("channel_model_used") == "lightris":
+        from utils.lightris import lightris_wall_losses
+        result.update(lightris_wall_losses(
+            net.get(ap).pos, net.get(ris).pos, net.get(ue).pos, net.environment
+        ))
     result.pop("algo_object", None)
     return result, trace
 
@@ -474,8 +479,11 @@ def run_project(data):
         ris = _select(nodes, selection, "ris")
         if action == "sweep":
             result, trace = _sweep(net, ap, ris, ue, settings)
-            return {"action": action, "result": result, "trace": trace,
-                    "selection": {"ap": ap, "ris": ris, "ue": ue}}
+            reply = {"action": action, "result": result, "trace": trace,
+                     "selection": {"ap": ap, "ris": ris, "ue": ue}}
+            if net.environment.walls and result.get("channel_model_used") != "lightris":
+                reply["warnings"] = ["Canvas wall loss is only guaranteed for LightRIS link-based sweeps."]
+            return reply
         if action == "waveform":
             from controller.waveform_controller import WaveformController
             controller = WaveformController(net, net.environment)
@@ -496,8 +504,12 @@ def run_project(data):
             beam_angle_deg=(_number(settings, "beamAngle", 0, -360, 360)
                             if settings.get("beamAngle") is not None else None),
         ).result
-        return {"action": action, "result": result, "phases": _phase_payload(net, ris),
-                "selection": {"ap": ap, "ris": ris, "ue": ue}}
+        reply = {"action": action, "result": result, "phases": _phase_payload(net, ris),
+                 "selection": {"ap": ap, "ris": ris, "ue": ue}}
+        if net.environment.walls and result.get("channel_model_used") == "simris":
+            reply["warnings"] = ["SimRIS does not apply the canvas 2D wall attenuation model. "
+                                 "Select LightRIS to evaluate configured wall loss."]
+        return reply
 
 
 def _cli(data):

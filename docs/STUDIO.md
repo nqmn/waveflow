@@ -29,6 +29,15 @@ RF, sensor, ML and control ports are distinct. Invalid connections are rejected.
 
 Choose **Indoor RIS** and click **Connect**. View the computed link metrics and phase states. LightRIS and SimRIS are available; metrics report which engine actually ran.
 
+Select **LightRIS** to evaluate canvas walls. **Connect** and LightRIS-backed
+**Sweep** (linear, coarse-fine and hierarchical) report the loss for AP→RIS,
+RIS→UE and their sum. Each crossing subtracts the wall's configured dB from
+received power and SNR; it does not change the RIS phase grid. **Direct**
+uses the separate AP→UE wall check. This is a 2D penetration-loss model, not
+3D blockage, scattering or wall reflections. SimRIS and the internal DE
+measurement model are not covered by this wall-loss workflow. The existing
+synthetic CSI Forecasting preset does not read canvas walls.
+
 ![Quantized RIS phase states](studio/02-phase.jpg)
 
 Open **Environment 2D** to position physical nodes (metres). Open **Scene 3D** to orbit the same geometry. Moving schematic blocks does not change their physical coordinates. A dashed line represents the last computed link, not a full-wave field solution.

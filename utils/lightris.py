@@ -33,6 +33,7 @@ DEFAULT_LIGHTRIS_CONFIG: Dict[str, float] = {
 LIGHTRIS_ANALYTICAL_ASSUMPTIONS = (
     "two-hop analytical AP-RIS-UE propagation",
     "free-space path loss on AP-RIS and RIS-UE hops",
+    "optional additive wall loss per hop using 2D segment crossings",
     "bounded quadratic steering-mismatch loss",
     "bounded additive non-negative correction losses",
     "aperture-style RIS gain scaling with square panel size",
@@ -139,12 +140,27 @@ def build_lightris_config_from_nodes(
     return config
 
 
+def lightris_wall_losses(ap_pos, ris_pos, ue_pos, environment=None) -> Dict[str, float]:
+    """Return additive penetration losses from the shared 2D wall model."""
+    ap_ris = ris_ue = 0.0
+    if environment is not None:
+        _, ap_ris = environment.check_line_of_sight(ap_pos, ris_pos)
+        _, ris_ue = environment.check_line_of_sight(ris_pos, ue_pos)
+    return {
+        "ap_ris_wall_loss_dB": float(ap_ris),
+        "ris_ue_wall_loss_dB": float(ris_ue),
+        "wall_loss_dB": float(ap_ris + ris_ue),
+    }
+
+
 def evaluate_lightris_metrics(
     ap_pos: Sequence[float],
     ris_pos: Sequence[float],
     ue_pos: Sequence[float],
     beam_angle_deg: float,
     physics_config: Mapping[str, float],
+    *,
+    environment=None,
 ) -> Dict[str, float]:
     """Compute SNR/RSSI for an AP→RIS→UE link using shared LightRIS helpers."""
     decomposition = evaluate_lightris_decomposition(
@@ -153,6 +169,7 @@ def evaluate_lightris_metrics(
         ue_pos,
         beam_angle_deg,
         physics_config,
+        environment=environment,
     )
     metrics = dict(decomposition["metrics"])
     metrics["decomposition"] = decomposition
@@ -165,6 +182,8 @@ def evaluate_lightris_decomposition(
     ue_pos: Sequence[float],
     beam_angle_deg: float,
     physics_config: Mapping[str, float],
+    *,
+    environment=None,
 ) -> Dict[str, object]:
     """Evaluate the full analytical LightRIS decomposition for one geometry."""
     ap_pos = np.asarray(ap_pos, dtype=float)
@@ -225,7 +244,8 @@ def evaluate_lightris_decomposition(
         + physics_config["ap_antenna_gain_dBi"]
         + physics_config["ue_antenna_gain_dBi"]
     )
-    total_loss_dB = pl_ap_ris + pl_ris_ue
+    wall_losses = lightris_wall_losses(ap_pos, ris_pos, ue_pos, environment)
+    total_loss_dB = pl_ap_ris + pl_ris_ue + wall_losses["wall_loss_dB"]
     received_power_dBm = physics_config["tx_power_dBm"] - total_loss_dB + total_gain_dBi
 
     bandwidth_hz = max(physics_config["bandwidth_mhz"], 1e-3) * 1e6
@@ -244,6 +264,7 @@ def evaluate_lightris_decomposition(
         "noise_power_dBm": noise_power_dBm,
         "total_gain_dBi": total_gain_dBi,
         "total_loss_dB": total_loss_dB,
+        **wall_losses,
         "af_real_dB": af_real,
         "angle_loss_dB": angle_loss_dB,
         "quant_loss_dB": quant_loss_dB,
@@ -262,7 +283,8 @@ def evaluate_lightris_decomposition(
         "path_terms_dB": {
             "ap_ris_path_loss_dB": pl_ap_ris,
             "ris_ue_path_loss_dB": pl_ris_ue,
-            "total_path_loss_dB": pl_ap_ris + pl_ris_ue,
+            "total_path_loss_dB": total_loss_dB,
+            **wall_losses,
         },
         "gain_terms_dB": {
             "ideal_array_factor_dB": af_ideal,
@@ -294,6 +316,7 @@ def evaluate_lightris_from_nodes(
     bandwidth_mhz: Optional[float] = None,
     noise_figure_dB: Optional[float] = None,
     overrides: Optional[Mapping[str, float]] = None,
+    environment=None,
 ) -> Dict[str, float]:
     """Evaluate LightRIS metrics directly from node metadata."""
     if beam_angle_deg is None:
@@ -308,4 +331,6 @@ def evaluate_lightris_from_nodes(
         noise_figure_dB=noise_figure_dB,
         overrides=overrides,
     )
-    return evaluate_lightris_metrics(ap.pos, ris.pos, ue.pos, beam_angle_deg, config)
+    return evaluate_lightris_metrics(
+        ap.pos, ris.pos, ue.pos, beam_angle_deg, config, environment=environment
+    )

@@ -796,6 +796,7 @@ class RISNetwork:
             np.asarray(ue.pos, dtype=float),
             float(target_angle),  # on-target beam: no steering-mismatch loss here
             config,
+            environment=self.environment,
         )
         metrics = decomposition["metrics"]
         gain_terms = decomposition["gain_terms_dB"]
@@ -817,6 +818,10 @@ class RISNetwork:
             "pwr_dBm": float(metrics["received_power_dBm"] - extra_loss),
             "total_loss_dB": float(metrics["total_loss_dB"] + extra_loss),
             "total_gain_dBi": float(metrics["total_gain_dBi"]),
+            "wall_losses": {
+                key: float(metrics[key]) for key in
+                ("ap_ris_wall_loss_dB", "ris_ue_wall_loss_dB", "wall_loss_dB")
+            },
         }
 
     def _compute_connect_snr(self, ap, ris, *, bandwidth_MHz, noise_figure_dB,
@@ -1104,6 +1109,7 @@ class RISNetwork:
             used_model="lightris",
             fallback_reason=simris_fallback_reason,
         )
+        result.update(budget["wall_losses"])
 
         # Automatic CSI feedback and closed-loop adaptation
         if enable_feedback:
