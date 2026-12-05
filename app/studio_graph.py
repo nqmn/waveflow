@@ -52,7 +52,7 @@ HEAVY = {"dataset-generator", "ml-predictor", "ml", "beam-sweep", "waveform-anal
 CONTEXT = {"human", "wall"}
 
 
-# Research and opt-in temporal stages extend the same registry. Import lazily
+# Research, baseband and opt-in temporal stages extend the same registry. Import lazily
 # so numerical kernels can themselves import Studio's validated native helpers.
 _RESEARCH_MODULES = (
     "app.studio_graph_research_rf",
@@ -60,6 +60,8 @@ _RESEARCH_MODULES = (
     "app.studio_graph_research_ml",
     "app.studio_graph_research_csi",
     "app.studio_temporal",
+    "app.studio_iq",
+    "app.studio_iq_propagation",
 )
 _RESEARCH_HANDLERS = {}
 _research_registered = False
@@ -67,7 +69,7 @@ _RESEARCH_LOCK = RLock()
 
 
 def register_research_components():
-    """Register the finite built-in research and temporal extensions exactly once."""
+    """Register the finite built-in research, baseband and temporal extensions exactly once."""
     global _research_registered
     with _RESEARCH_LOCK:
         if _research_registered:

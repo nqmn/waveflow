@@ -19,7 +19,7 @@ MAX_NODE_EXECUTIONS = 512
 MAX_HEAVY_EXECUTIONS = 16
 MAX_ROUTE_EXECUTIONS = 512
 MAX_TEMPORAL_BYTES = 24_000_000
-_MOVABLE = {"ue", "human"}
+_MOVABLE = {"ue", "human", "iq-rx"}
 _AXES = ("x", "y", "z")
 
 
@@ -112,7 +112,7 @@ def _configuration(data, nodes):
     normalized = {}
     for ident, vector in velocities.items():
         if ident not in targets:
-            raise ValidationError("velocities_m_s can move only existing UE or human node IDs")
+            raise ValidationError("velocities_m_s can move only existing UE or human or IQ Receiver node IDs")
         if not isinstance(vector, list) or len(vector) != 3 or any(
                 isinstance(v, bool) or not isinstance(v, (int, float)) for v in vector):
             raise ValidationError("Velocity must be a three-element numeric [vx, vy, vz] vector")
@@ -177,7 +177,7 @@ def run_temporal(data, nodes, edges, settings, selection, run_project, json_safe
         "each tick repeats the same native graph kernels.",
         "Project seed increments by one per tick modulo 2^32 (default base seed 0); explicit component "
         "seed overrides retain their original meaning. Samples are not a time-correlated channel process.",
-        "UE/human movement is constant world-frame velocity from the initial position; explicit radar "
+        "UE/human/IQ Receiver movement is constant world-frame velocity from the initial position; explicit radar "
         "targetVelocity parameters override inferred target velocity. Separate specialized batch studies "
         "retain their native semantics and are not synchronized physical sensor streams.",
         "Control Delay retains executable beam angles, destination IDs and fixed-panel settings; "
