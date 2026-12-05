@@ -1,6 +1,6 @@
 # WaveFlow Studio — component coverage
 
-All 44 palette types have a typed graph execution contract. Context markers
+All 45 palette types have a typed execution contract (44 stateless types, one temporal-only Control Delay). Context markers
 participate in scene geometry; they do not manufacture signal artifacts.
 See [the graph execution guide](STUDIO_GRAPH.md) for instructions, limits and
 evidence. No external ML framework service or live hardware is required.
@@ -23,6 +23,7 @@ evidence. No external ML framework service or live hardware is required.
 | Connected Multiuser Geometry, Multiuser Channel Audit, Multiuser GNN Trainer (3) | Resolve wired receiver set and calculate multiuser equations or train/evaluate synthetic GNN with original holdout. |
 | Research Dataset, Beam Ranking Model, Pedestrian Phase Model (3) | Local dataset or explicit synthetic input; measured beam ranking, bounded distillation and pedestrian/phase batch evaluation. |
 | CSI Policy (1) | Causal prepared CSI plus held-out predictor artifacts, optional raw and same-split ablation; independent policy/oracle score. |
+| Control Delay (1) | Temporal-only, typed beam-command unit delay; initial absolute azimuth, end-of-tick capture and next-tick output. |
 
 Implementation: [backend graph contract](../app/studio_graph.py),
 [RF adapters](../app/studio_graph_rf.py), [sensor adapters](../app/studio_graph_sensors.py),
@@ -34,11 +35,11 @@ Implementation: [backend graph contract](../app/studio_graph.py),
 | --- | --- | --- |
 | P0 | Hardware and measurement input | Live RF pilots/CSI, LiDAR/radar/camera drivers, calibration, synchronized recording; current replay is a bounded observation frame, not a stream. |
 | P0 | RF fidelity | Serial RIS links, coherent combining, explicit complex tensors, arbitrary per-element signal propagation and phase strategies. The fixed-panel ideal far-field diagnostic is separate from link SNR. |
-| P1 | Stateful simulation | Scheduled time steps, mobility, feedback, beam tracking, adaptive power/rate and ARQ, with explicit delay and state. The current runtime rejects cycles. |
+| P1 | Extended temporal simulation | Finite clock, constant-velocity UE/human motion and explicit beam-command delay are implemented. General state types, adaptive power/rate, ARQ, event-driven scheduling and correlated fading remain open. Ordinary graph runs still reject cycles. |
 | P1 | Baseband and S-parameters | Typed TX/RX complex sample streams, propagation and modulation; Touchstone, mismatch and frequency-dependent stages. Current OFDM node performs native analysis. |
 | P1 | Generalized ML and sensing | Additional paper methods, authentic measured held-out datasets, calibrated image/depth and general sensor fusion estimators; observations alone do not establish fusion accuracy. |
 | P2 | Native beam predictor registry | Expose trusted predictor weights and every native algorithm with explicit fallback evidence. The generic graph sweep offers four native algorithms, not the complete native ML registry. |
-| P2 | Experiment runner | Flexible graph parameter sweeps, repeated seeds, uncertainty and baseline comparison suitable for publication. Native dataset builders currently provide bounded sweeps. |
+| P2 | Extended experiment manager | Bounded factorial graph/temporal sweeps, paired seeds, raw rows, descriptive statistics and manifest export are implemented. Formal hypothesis tests, independent replicate design, data versioning, distributed runs and experiment registry remain open. |
 
 Generic ML Predictor supports Decision Tree, Random Forest, k-NN and MLP
 (classification/regression), Logistic Regression (classification), and Ridge

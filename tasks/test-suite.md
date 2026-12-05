@@ -28,6 +28,8 @@ benchmarks, or dataset tools that are not intended for automated pytest runs.
 | `test_studio_canvas_dataset.py` | pytest | 41 | Canvas RF dataset generation | Physical scene vs layout independence, native engine parity, stable RIS selection/ties, random/grid/trajectory/human sampling, RF and wall sweeps, exact seeds/RNG isolation, bounds, CSV training and frozen inference |
 | `test_studio_dataset.py` | pytest | 31 | Native dataset generation | All four builders, independent angle/distance checks, CLI CSV parity, deterministic seeds/RNG isolation, direct and CSV-reloaded ML training/frozen inference, invalid settings and graph/azimuth guards, stable browser-normalized model fingerprint |
 | `test_studio_graph.py` | pytest | 34 | Typed graph runtime | Legacy generic template coverage paths retained for compatibility, typed handles, fan-in, cycles, stable order, bounds, deterministic evidence, API/CLI and immutable references |
+| `test_studio_temporal.py` | pytest | 32 | Stateful temporal execution | Atomic delayed control, native RF/ML closed loop, motion and analytic radar, initial state/seed replay, DAG parity, bounds, authenticated API/CLI |
+| `test_studio_experiments.py` | pytest | 33 | Scientific experiment runner | Cartesian RF parity, stochastic seed variance, manifest replay, final tick, scalar/metric validation, descriptive statistics, budgets, CSV safety, authenticated API/CLI |
 | `test_studio_graph_rf.py` | pytest | 16 | Graph RF adapters | Native wireless/cascade parity, selection, phase/codebook, beam sweep, metrics, waveform and path engine boundaries |
 | `test_studio_graph_sensors.py` | pytest | 22 | Graph observations | Deterministic synthetic LiDAR, radar and camera geometry; bounded replay, visibility, range, no label leakage |
 | `test_studio_graph_ml.py` | pytest | 11 | Graph ML adapters | Per-node inputs/models, independent pipelines, raw CSI, leakage-safe holdout, frozen inference, sensor fusion, explicit LiDAR association and beam commands |
@@ -390,7 +392,7 @@ have automated test coverage in the current repo:
 | EVM under ideal channel | No EVM measurement under simulated AWGN/Rician channel (only from paper SDR measurements) |
 | Rician PDF distribution | Statistical PDF test not implemented |
 | Doppler shift | Not implemented in core |
-| Mobility/temporal coherence | Not implemented in core |
+| Mobility/temporal coherence | Studio finite constant-velocity ticks and beam-command delay verified; temporally correlated RF fading and continuous-time mobility in core remain unvalidated |
 | Multi-hop RIS (BS→RIS1→RIS2→UE) | Not implemented in core |
 | Localization RMSE/CDF metrics | No systematic localization accuracy test |
 | `waveflow validate` CLI | Not implemented |
@@ -514,3 +516,5 @@ enforced.
 Component graph browser smoke: `python tools/studio_graph_smoke.py --screenshots` authenticates against a temporary real account, executes RF and sensor/control graphs, verifies graph evidence export, invalidation and frozen model reuse, and captures current evidence in `docs/studio/graph`. It is included in Studio CI. Live hardware, coherent or serial RIS, arbitrary complex waveform composition and specialized paper model composition are not covered.
 
 Full reference migration: `PYTHONPATH=. python tools/studio_migration_audit.py` compares every original deterministic result leaf and frozen criterion against the corresponding graph. The regression enforces parity, not a new measurement claim. `tools/studio_reference_smoke.py --screenshots` runs all 22 migrated graphs through the actual authenticated Studio UI and captures the schematic and benchmark evidence. Specialized batch algorithms now execute as graph components; arbitrary continuous loops or live hardware remain out of scope.
+
+Temporal and experiment browser smoke: `PYTHONPATH=. python tools/studio_maturity_smoke.py --screenshots` checks authenticated motion/tick evidence, native 10 dB Tx-power/SNR factor oracle, CSV/JSON, final-tick metrics, stale evidence invalidation, and a two-delay atomic feedback cycle. New evidence in `docs/studio/maturity`; included in CI. General state types, temporally correlated channels, continuous event scheduling, live hardware, formal inferential statistics and independent physical replicates remain unvalidated.

@@ -1,7 +1,7 @@
 # Universal component execution engine
 
 Studio executes a typed, finite component graph using the existing Python
-simulator. All 44 palette types have handlers, including 18 reusable research components for all 22 migrated reference templates. Frozen expected values remain separate from the editable graphs.
+simulator. The 44 original palette types have handlers, including 18 reusable research components for all 22 migrated reference templates. Control Delay adds a 45th type for temporal execution only. Frozen expected values remain separate from the editable graphs.
 
 ## Quick start
 
@@ -89,8 +89,7 @@ Replay is a single observation frame, not a continuous live sensor stream.
   analysis blocks, not a universal complex-sample propagation engine.
 - Sensors are synthetic geometry or bounded replay. No live device, measured
   accuracy, RGB rendering or calibrated sensor-fusion performance is claimed.
-- Graph runs are stateless, acyclic and finite. Continuous feedback and tracking
-  require their own scheduling model.
+- Ordinary graph runs remain stateless, acyclic and finite. **Temporal** uses the same scheduler for each tick, cutting only incoming Control Delay dependencies and committing their state simultaneously after the tick. Continuous-time channels and hardware streaming remain outside the runtime. See [temporal and experiment guide](STUDIO_TEMPORAL_EXPERIMENTS.md).
 
 The authenticated `POST /studio/api/run` accepts the normal Studio project
 and action `graph-run`. Its response has `result`, `graph` (ordered nodes,

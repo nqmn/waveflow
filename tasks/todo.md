@@ -3200,3 +3200,32 @@ Change budget: isolated RF, sensing, specialized model, CSI adapters; minimal ex
 - 71 authenticated browser screenshots refreshed; report in docs/studio/template-migration-parity.json. No production deployment or main merge; hosted CI status separate.
 - Specialized methods remain bounded batch algorithms, not arbitrary continuous feedback, general coherent/serial propagation or proof of new measured accuracy.
 - Additional browser regressions: access, visual, mounted paths and general Studio passed. Replaced an eval-based import wait in the older browser harness with a locator count assertion after CSP blocked eval; security policy unchanged and retry passed.
+
+## Task: Studio maturity phase 1 — CI, finite temporal execution, experiment manager
+Mode: Standard
+Risk: High (CI and shared graph runtime)
+Confidence: Stable — scoped tests, parity and browser verification
+Operational risk: Broad / Partial (additive project actions, graph scheduling and canvas ports)
+Affected: Studio dispatcher, graph runtime, temporal/experiment adapters, Studio frontend, wizard smoke and CI.
+Consumers: existing 22 frozen reference workflows; authenticated Studio API and CLI.
+Rollback plan: revert scoped feature commits on the feature branch; preserve predecessor tree and original reference manifests; no main merge or deployment.
+Change budget: 18–24 code/test/docs files plus narrowly scoped browser evidence; no persisted server state or new dependencies.
+[A: discrete ticks use existing RF and sensor models, not continuous-time fading or hardware; experiment results are descriptive repeated-seed simulation evidence.]
+
+### Scope and steps
+- [x] Inspect full project, previous migration audit, graph registry, CLI/API, frontend, browser fixtures and failing CI command.
+- [x] Repair wizard smoke's no-URL invocation using the existing authenticated fixture.
+- [x] Add bounded temporal scheduling and explicit unit delay with stable DAG semantics outside temporal mode.
+- [x] Add bounded experiment grid over the same graph/temporal runners with reproducible manifest, scalar metrics and seed-level evidence.
+- [x] Integrate frontend controls, evidence exports, authenticated API/CLI and regressions.
+- [x] Verify original 22 templates and full suite, frontend build, browser workflows and wheel.
+- [x] Refresh README, guides, test inventory, CI and new screenshots; commit/push by scope.
+
+### Review
+- Repaired no-URL wizard smoke using disposable authenticated loopback server. 12/12 wizard workflows passed with the prior baseline and again against the new UI; hosted CI repair run 47516976180 completed successfully.
+- Temporal engine adds Control Delay as the 45th catalog type, finite clock and constant velocity with atomic state; existing 44 stateless component types are unchanged. 32 focused regressions passed, including native closed-loop RF/frozen regression and analytics for radar.
+- Experiment manager adds bounded factorial studies, seed pairing, native scalar extraction, descriptive mean/sample SD/SE and manifest/CSV/JSON. 33 focused regressions passed. No statistical independence or hardware accuracy claim.
+- Full regression collected before the final three test additions: 1,132 passed, two dependency/fixture deprecation warnings; final targeted suite 65 passed. Re-run final full suite through updated CI. All 22 independently captured pre-maturity results and 198 criteria unchanged; 2,268 numeric and 260 other leaves, max absolute/relative delta 0. Frozen original template JSON unchanged.
+- Browser reference 22/22, graph 8/8, Wizard 12/12, maturity 7/7; access, mounted-prefix, visual and general Studio browser regressions passed; clean wheel includes exactly current built assets and both new backend modules. Six screenshots and parity evidence in docs/studio/maturity.
+- Known limits: finite discrete simulation, no correlated channel evolution, general state/event or hardware streaming; experiments synchronous bounded runs, descriptive statistics and final-tick extraction, no inferential significance or persisted server registry. Original reference discrepancies/data requirements unchanged.
+- No production deployment or main merge. Hosted Actions status is tracked separately on the feature branch.

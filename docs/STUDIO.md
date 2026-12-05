@@ -177,6 +177,8 @@ Type a command and press Enter. The console uses the current GUI project.
 | `waveform` / `cascade` | Run OFDM or RF cascade |
 | `validate` | Run topology validation |
 | `graph-run` | Execute a typed component DAG |
+| `temporal-run` | Execute finite graph ticks with explicit control delay |
+| `experiment-run` | Execute the configured finite factorial study |
 | `dataset-generate` | Generate and attach an RF dataset using the configured builder |
 | `ml-train` / `ml-predict` | Train and run a frozen ML Predictor |
 | `ml-beam-evaluate` | Evaluate a wired predicted-azimuth RF link |
@@ -191,6 +193,8 @@ Use Up/Down for command history. The console is a bounded WaveFlow command inter
 Open **Reference templates** for 22 reproducible experiments with fixed criteria, actual results, tolerances and exportable evidence. **Run simulation** (on a reference copy) and **Run graph** both execute the typed component graph. **Validate results** compares the actual research-result artifact with the immutable original criteria; it does not run a separate reference action. Specialized scientific blocks preserve their original numerical methods; their inputs and connections are editable. See the [before/after migration audit](STUDIO_TEMPLATE_MIGRATION.md). Camera supplies geometric bearing observations (not RGB images), radar supplies ideal range/Doppler and LiDAR supplies synthetic or local replay point clouds. Live sensor integration remains outside this runtime.
 
 For graph execution, choose **Component graph · RF steering** or the LiDAR-assisted sensor graph preset, then select **Run graph**. Inspect node outputs in **Graph results**, and export the graph snapshot and execution evidence. See [graph usage and limits](STUDIO_GRAPH.md), [component coverage](STUDIO_COMPONENTS.md) and [reference experiment guide](STUDIO_TEMPLATES.md).
+
+Use **Temporal** for a discrete clock, UE/human mobility and explicit beam-command state. Use **Experiments** for controlled parameter grids and repeated seeds. Both reuse the existing graph kernels, preserve the editable canvas, and export evidence for analysis. See the [Temporal and scientific experiment guide](STUDIO_TEMPORAL_EXPERIMENTS.md).
 
 ## 8. Standalone ML Predictor
 
@@ -344,9 +348,7 @@ features for a UE-blind predictor. The common preset's `d_ris_ue` assumes an
 independent range measurement; use the suggested native probe features in
 dynamic modes. Static mode has no probe SNR columns. A held-out row split or
 separate seed does not prove independent physical-scene or hardware
-generalization. General parameter sweeps over arbitrary RF graphs,
-measurement capture and live sensor generation remain separate future
-components. Canvas-based scenario sampling is described below.
+generalization. The separate [Experiments workspace](STUDIO_TEMPORAL_EXPERIMENTS.md) supports bounded parameter grids over executable typed graphs. Measurement capture and live sensor generation remain future components. Canvas-based scenario sampling is described below.
 
 ## 10. Generate a dataset from the canvas
 
