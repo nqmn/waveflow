@@ -173,6 +173,7 @@ Type a command and press Enter. The console uses the current GUI project.
 | `direct` / `sweep` / `paths` | Direct, sweep and path analysis |
 | `waveform` / `cascade` | Run OFDM or RF cascade |
 | `validate` | Run topology validation |
+| `graph-run` | Execute a typed component DAG |
 | `dataset-generate` | Generate and attach an RF dataset using the configured builder |
 | `ml-train` / `ml-predict` | Train and run a frozen ML Predictor |
 | `ml-beam-evaluate` | Evaluate a wired predicted-azimuth RF link |
@@ -184,7 +185,9 @@ Use Up/Down for command history. The console is a bounded WaveFlow command inter
 
 ![Synthetic LiDAR reference schematic](studio/references/05-lidar-human-schematic.jpg)
 
-Open **Reference templates** for 17 reproducible experiments with fixed criteria, actual results, tolerances and exportable evidence. LiDAR human localization, tracking and ML beam selection run on generated data through specific research actions; DeepSense and JRDB also support bounded local dataset import. SiGMA includes ideal range/Doppler radar only. Camera remains design-only; arbitrary sensor/control graph execution and live sensor integration are not supported. The standalone tabular ML graph below is an explicit bounded execution path. See the [reference experiment guide](STUDIO_TEMPLATES.md).
+Open **Reference templates** for 22 reproducible experiments with fixed criteria, actual results, tolerances and exportable evidence. The original **Run simulation** and **Validate results** actions preserve the paper-specific reference calculations. In contrast, **Run graph** executes the editable component connections using general native RF, sensing and ML adapters. Camera supplies geometric bearing observations (not RGB images), radar supplies ideal range/Doppler and LiDAR supplies synthetic or local replay point clouds. Live sensor integration remains outside this runtime.
+
+For graph execution, choose **Component graph · RF steering** or the LiDAR-assisted sensor graph preset, then select **Run graph**. Inspect node outputs in **Graph results**, and export the graph snapshot and execution evidence. See [graph usage and limits](STUDIO_GRAPH.md), [component coverage](STUDIO_COMPONENTS.md) and [reference experiment guide](STUDIO_TEMPLATES.md).
 
 ## 8. Standalone ML Predictor
 

@@ -27,6 +27,10 @@ benchmarks, or dataset tools that are not intended for automated pytest runs.
 | `test_studio_csi.py` | pytest | 66 | Temporal CSI and predictive phase | Native SimRIS LoS complex amplitude and range phase, continuity, repeatability, causal LiDAR, raw sequence windowing, temporal split/purge, independent metrics and Ridge, frozen CSI/CSV, group-phase oracle, five reference manifests |
 | `test_studio_canvas_dataset.py` | pytest | 41 | Canvas RF dataset generation | Physical scene vs layout independence, native engine parity, stable RIS selection/ties, random/grid/trajectory/human sampling, RF and wall sweeps, exact seeds/RNG isolation, bounds, CSV training and frozen inference |
 | `test_studio_dataset.py` | pytest | 31 | Native dataset generation | All four builders, independent angle/distance checks, CLI CSV parity, deterministic seeds/RNG isolation, direct and CSV-reloaded ML training/frozen inference, invalid settings and graph/azimuth guards, stable browser-normalized model fingerprint |
+| `test_studio_graph.py` | pytest | 34 | Typed graph runtime | All 22 editable template coverage paths, typed handles, fan-in, cycles, stable order, bounds, deterministic evidence, API/CLI and immutable references |
+| `test_studio_graph_rf.py` | pytest | 16 | Graph RF adapters | Native wireless/cascade parity, selection, phase/codebook, beam sweep, metrics, waveform and path engine boundaries |
+| `test_studio_graph_sensors.py` | pytest | 22 | Graph observations | Deterministic synthetic LiDAR, radar and camera geometry; bounded replay, visibility, range, no label leakage |
+| `test_studio_graph_ml.py` | pytest | 11 | Graph ML adapters | Per-node inputs/models, independent pipelines, raw CSI, leakage-safe holdout, frozen inference, sensor fusion, explicit LiDAR association and beam commands |
 | `test_studio_templates.py` | pytest | 31 | Frozen reference catalog | All 22 API results, expected paper discrepancies, immutable references, no-data and fixture-only states, data fingerprints, edits/layout, validation errors, deterministic repeat |
 | `test_studio_nazar2025.py` | pytest | 16 | Nazar channel | Independent Rician, pathloss, pilot, SINR, shape and power checks |
 | `test_studio_nazar_gnn.py` | pytest | 16 | Nazar GNN | Learned gradients, shared aggregation, equivariance, power, unit modulus, held-out separation |
@@ -499,3 +503,5 @@ Current Waveflow validation targets referenced by this document:
 Tolerances for path loss and phase quantization are enforced in
 `test_physics_fixes.py` and `test_array_quantization.py`. Others are not yet
 enforced.
+
+Component graph browser smoke: `python tools/studio_graph_smoke.py --screenshots` authenticates against a temporary real account, executes RF and sensor/control graphs, verifies graph evidence export, invalidation and frozen model reuse, and captures current evidence in `docs/studio/graph`. It is included in Studio CI. Live hardware, coherent or serial RIS, arbitrary complex waveform composition and specialized paper model composition are not covered.

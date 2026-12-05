@@ -1,4 +1,4 @@
-name: Studio build and access regression
+name: Studio build, component graph and access regression
 
 on:
   push:
@@ -37,7 +37,7 @@ jobs:
           npm ci --prefix studio
       - name: Build Studio and local Classic stylesheet
         run: npm run build --prefix studio
-      - name: Verify distributable includes sign-in and admin templates
+      - name: Verify distributable includes graph engine and access assets
         run: |
           python -m build --wheel
           python - <<'PY'
@@ -45,6 +45,8 @@ jobs:
           with zipfile.ZipFile(glob.glob('dist/*.whl')[0]) as wheel:
               files = wheel.namelist()
               for path in ('app/auth.py', 'app/templates/login.html', 'app/templates/access.html',
+                           'app/studio_graph.py', 'app/studio_graph_rf.py',
+                           'app/studio_graph_sensors.py', 'app/studio_graph_ml.py',
                            'app/static/access.css', 'app/static/classic.css', 'app/static/studio/index.html'):
                   assert path in files, path
           PY
@@ -59,3 +61,6 @@ jobs:
           python tools/studio_access_smoke.py
           python tools/studio_mount_smoke.py
           python tools/studio_visual_smoke.py
+          python tools/studio_graph_smoke.py
+          python tools/studio_smoke.py
+          python tools/studio_reference_smoke.py

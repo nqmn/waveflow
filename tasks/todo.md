@@ -3150,3 +3150,29 @@ Rollback plan: Stop the new service and revert the feature commit if necessary; 
 - Production Vite/Classic build, wheel inclusion of auth files, bash syntax, unprivileged installer dry-run and actual Waitress health probe passed. App fails closed without a private bootstrapped database. No runtime third-party script is required by either UI.
 - Five current account screenshots captured, using disposable test identities. No real user credentials persisted in the repository.
 - New GitHub Actions workflow added; hosted CI and real root installation, TLS certificates, public ingress and independent penetration testing are not verified. No remote publication or target server changes performed.
+
+## Task: Universal Studio Component Execution
+Mode: Standard
+Risk: High (shared Studio execution contract / CI); explicitly requested by user
+Confidence: Guarded
+Operational risk: Broad / Partial
+Consumers: Studio GUI, authenticated API, safe Studio CLI, reference catalog
+Rollback plan: Revert scoped component-engine commits on the feature branch; original frozen reference routes and native core remain unchanged.
+Change budget: graph dispatcher and three isolated handler modules, Studio UI catalog/results (and generated distributable), focused backend and browser tests, CI, README/docs/screenshots, task records.
+
+### Scope
+- Add a stateless typed graph DAG execution path and bounded adapters to existing RF, sensor, and ML primitives.
+- Expose graph execution and inspectable evidence in Studio; retain all 22 original reference actions.
+- Validate graph-compatible template workflows and document exact limits of paper-specific/physical reproduction.
+
+### Steps
+- [x] Audit current Studio branch, components, native execution, frozen references, and existing test inventory.
+- [x] Implement adapters and graph validation.
+- [x] Verify focused and full regression, frontend build, and authenticated browser smoke.
+- [x] Update docs, evidence/screenshots and CI; prepare scoped commits.
+
+### Review
+- Full regression: 1,022 passed, 1 skipped, 2 pre-existing pytest deprecation warnings. 83 new graph tests across runtime, RF, sensing and ML adapters.
+- All 25 palette types have handlers. All 22 original references pass their expected regression checks; browser validation preserves 18 PASS, 2 paper discrepancies (09/11), and 2 DATA REQUIRED (14/17). General graph tests cover 16 original graphs, one SiGMA copy with explicit known-target association, and five native RF subgraphs; specialized paper models remain reference-scoped.
+- Production Vite/Classic build, wheel inclusion, general Studio browser regression, all 22 reference browser workflows, eight graph browser evidence checks (including frozen inference) and screenshot captures passed.
+- Hosted GitHub Actions results and hardware/measurement validation are separate from the local regression; no deployment or main-branch merge is in scope.

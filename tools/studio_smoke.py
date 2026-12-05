@@ -17,7 +17,7 @@ def main():
     parser.add_argument("--chromium", help="Optional path to an installed Chromium executable")
     parser.add_argument("--screenshots", action="store_true", help="Refresh docs/studio screenshots")
     args = parser.parse_args()
-    from playwright.sync_api import sync_playwright
+    from playwright.sync_api import expect, sync_playwright
     from werkzeug.serving import make_server
     from studio_browser_auth import create_smoke_app, browser_sign_in
 
@@ -140,7 +140,10 @@ def main():
             chain = run("Cascade", "cascade")
             assert chain["result"]["engine"] == "scikit-rf"
             screenshot("11-cascade")
-            page.locator(".react-flow__edge-path").first.wait_for(state="attached")
+            expect(page.locator(".react-flow__node")).to_have_count(4)
+            expect(page.locator(".react-flow__edge-path")).to_have_count(3)
+            # Wait until React Flow has fitted the replacement preset before measuring its wire.
+            page.wait_for_timeout(250)
             target = page.locator(".schematic")
             point = page.locator(".react-flow__edge-path").first.evaluate(
                 """el => { const p = el.getPointAtLength(el.getTotalLength()/2)
@@ -151,7 +154,7 @@ def main():
             atten.drag_to(target, target_position={"x": point["x"] - rect["x"],
                                                     "y": point["y"] - rect["y"]})
             assert page.locator(".react-flow__node").count() == 5, "Drag/drop insertion failed"
-            assert page.locator(".react-flow__edge").count() == 4, "Wire splice failed"
+            expect(page.locator(".react-flow__edge")).to_have_count(4)
             updated = run("Cascade", "cascade")
             assert abs(updated["result"]["gain_dB"] - (chain["result"]["gain_dB"] - 3)) < 1e-7
             screenshot("12-insert")
@@ -169,10 +172,11 @@ def main():
             preset("indoor")
             page.get_by_label("Search component library").fill("Camera")
             page.locator(".palette-item").filter(has_text="Camera").click()
-            page.get_by_text("Design-only · runtime planned for later release.").wait_for()
+            page.get_by_label("Execution mode").select_option("replay")
+            page.get_by_label("Load sensor replay JSON").wait_for(state="attached")
             page.get_by_label("Search component library").fill("")
             page.get_by_title("Dark theme").click()
-            screenshot("13-sensor-planned")
+            screenshot("13-sensor-replay")
             page.get_by_title("Collapse or expand lower panel").click()
             assert page.locator(".dock-content").count() == 0
             page.get_by_title("Collapse or expand lower panel").click()
