@@ -77,6 +77,16 @@ export function GraphResults({graphRun,project,busy,onRun,onAttachModel}:{graphR
   {!graphRun?<section className="research-start"><Workflow size={36}/><h3>No current graph result</h3><p>Build a directed component graph or load the Component graph preset, then run it. Editing the project invalidates the previous trace. Frozen reference criteria remain independent of the component execution path.</p><button className="research-button reference-primary" disabled={busy||!project.nodes.length} onClick={onRun}>{busy?'Executing…':'Execute current graph'}</button></section>:<>
    <section className="research-section graph-summary"><div className="research-section-title"><h3><CheckCircle2 size={16}/> Completed execution</h3><span>Backend trace · current project</span></div><div className="research-metrics"><div><span>Executed components</span><b>{display(result.executed_nodes??trace.length)}</b></div><div><span>Connections</span><b>{display(result.edges??graphRun.graph.edges?.length??0)}</b></div>{Object.entries(result).filter(([k,v])=>!['executed_nodes','edges'].includes(k)&&scalar(v)).map(([k,v])=><div key={k}><span>{label(k)}</span><b>{display(v)}</b></div>)}</div><p className="graph-order">{graphRun.graph.order.map((id,i)=><React.Fragment key={id}>{i>0&&<span aria-hidden="true"> → </span>}<b>{id}</b></React.Fragment>)}</p></section>
    {graphRun.warnings?.length?<section className="research-section graph-warnings"><h3>Execution notes</h3><ul>{graphRun.warnings.map((warning,i)=><li key={i}>{warning}</li>)}</ul></section>:null}
+   <GraphTrace graph={graphRun.graph} project={project} onAttachModel={onAttachModel}/>
+   <section className="research-section evidence-notes"><h3><Activity size={15}/> Execution scope</h3><p>Graph outputs report the configured simulation and explicit sensor/ML assumptions, not proof of measured hardware performance. The frozen reference criteria are separate from the graph outputs.</p></section>
+  </>}
+ </div>
+}
+
+/** Shared artifact inspector, read-only when no model attachment callback is supplied. */
+export function GraphTrace({graph,project,onAttachModel}:{graph:GraphRun["graph"];project:Project;onAttachModel?:(nodeId:string,value:unknown)=>void}){
+ const trace=graph.nodes;
+ return <>
    <div className="graph-section-title"><h3>Execution trace</h3><span>Dependency order · expand an output to inspect</span></div>
    {trace.map((node,i)=>{
     const summary=object(node.summary)??{};
@@ -87,10 +97,8 @@ export function GraphResults({graphRun,project,busy,onRun,onAttachModel}:{graphR
      <div className="graph-node-header"><div className="graph-step">{String(i+1).padStart(2,'0')}</div><div><h3>{node.name}</h3><span>{catalog(node.type as Parameters<typeof catalog>[0])?.label??node.type}</span></div><span className="graph-complete"><CheckCircle2 size={14}/> Executed</span></div>
      {!!scalars.length&&<dl className="graph-node-summary">{scalars.map(([k,v])=><div key={k}><dt>{label(k)}</dt><dd>{display(v)}</dd></div>)}</dl>}
      {!!Object.keys(details).length&&<details className="graph-summary-details"><summary>Additional node evidence</summary><pre>{JSON.stringify(details,null,2).slice(0,16000)}</pre></details>}
-     {outputs.length?<div className="graph-node-artifacts">{outputs.map(([name,a])=><ArtifactView name={name} a={a} nodeId={node.id} key={name} onAttach={node.type==='ml-predictor'&&!project.edges.some(e=>e.source===node.id&&project.nodes.some(n=>n.id===e.target&&n.type==='csi-policy'))?value=>onAttachModel(node.id,value):undefined}/>)}</div>:<p className="graph-node-no-output">No outgoing artifact — scene component or terminal sink. Inspect the summary and exported evidence.</p>}
+     {outputs.length?<div className="graph-node-artifacts">{outputs.map(([name,a])=><ArtifactView name={name} a={a} nodeId={node.id} key={name} onAttach={onAttachModel&&node.type==='ml-predictor'&&!project.edges.some(e=>e.source===node.id&&project.nodes.some(n=>n.id===e.target&&n.type==='csi-policy'))?value=>onAttachModel(node.id,value):undefined}/>)}</div>:<p className="graph-node-no-output">No outgoing artifact — scene component or terminal sink. Inspect the summary and exported evidence.</p>}
     </section>
    })}
-   <section className="research-section evidence-notes"><h3><Activity size={15}/> Execution scope</h3><p>Graph outputs report the configured simulation and explicit sensor/ML assumptions, not proof of measured hardware performance. The frozen reference criteria are separate from the graph outputs.</p></section>
-  </>}
- </div>
+ </>;
 }

@@ -1,6 +1,6 @@
 export type Domain = 'rf' | 'sensor' | 'ml' | 'control';
 export type Port = { id: string; label: string; domain: Domain; dir: 'in'|'out' };
-export type Kind = 'ap'|'ris'|'ue'|'wall'|'rf-source'|'amp'|'filter'|'attenuator'|'rf-receiver'|'lidar'|'camera'|'radar'|'human'|'features'|'ml'|'controller'|'data-input'|'dataset-generator'|'ml-predictor'|'prediction-output'|'beam-sweep'|'codebook'|'phase-controller'|'rf-metrics'|'waveform-analysis'|'path-selection'|'rf-analysis'|'measurement-replay'|'measurement-analysis'|'quantization-analysis'|'lidar-study-source'|'lidar-study-detector'|'lidar-study-evaluation'|'isac-trajectory'|'isac-lidar-series'|'isac-radar-series'|'isac-codebook-evaluation'|'multiuser-scene'|'multiuser-channel'|'multiuser-gnn'|'research-dataset'|'beam-ranking-model'|'pedestrian-phase-model'|'csi-policy';
+export type Kind = 'ap'|'ris'|'ue'|'wall'|'rf-source'|'amp'|'filter'|'attenuator'|'rf-receiver'|'lidar'|'camera'|'radar'|'human'|'features'|'ml'|'controller'|'data-input'|'dataset-generator'|'ml-predictor'|'prediction-output'|'beam-sweep'|'codebook'|'phase-controller'|'rf-metrics'|'waveform-analysis'|'path-selection'|'rf-analysis'|'measurement-replay'|'measurement-analysis'|'quantization-analysis'|'lidar-study-source'|'lidar-study-detector'|'lidar-study-evaluation'|'isac-trajectory'|'isac-lidar-series'|'isac-radar-series'|'isac-codebook-evaluation'|'multiuser-scene'|'multiuser-channel'|'multiuser-gnn'|'research-dataset'|'beam-ranking-model'|'pedestrian-phase-model'|'csi-policy'|'control-delay';
 export type Params = Record<string, string|number|boolean>;
 export interface Component { id:string; type:Kind; name:string; x:number; y:number; z:number; dx:number; dy:number; params:Params }
 export interface Link { id:string; source:string; target:string; sourceHandle:string; targetHandle:string }
@@ -129,6 +129,7 @@ export const CATALOG:Entry[]=[
  {type:'controller',label:'Beam controller',group:'Sensor & AI',initials:'CTL',description:'Convert a typed estimate into a beam command',params:{policy:'position-azimuth',predictionRow:0,target:'',risId:''},ports:[input('control','Estimate'),output('control','Phase')]},
  {type:'beam-sweep',label:'Beam sweep',group:'RF analysis & control',initials:'SWP',description:'Native sweep for selected wireless path',params:{ap:'',ris:'',ue:'',algorithm:'coarse-fine',fov:60,step:10},ports:[output('control','Beam command')]},
  {type:'codebook',label:'Azimuth codebook',group:'RF analysis & control',initials:'CB',description:'Generate candidate absolute azimuths',params:{startDeg:-90,stopDeg:90,stepDeg:15},ports:[output('control','Angles')]},
+ {type:'control-delay',label:'Control delay · 1 tick',group:'RF analysis & control',initials:'DLY',description:'Emit the previous tick’s beam command; temporal execution only',params:{initialAzimuthDeg:0},ports:[input('control','Next command'),output('control','Previous command')]},
  {type:'phase-controller',label:'Phase controller',group:'RF analysis & control',initials:'PH',description:'Configure or select an absolute steering angle',params:{mode:'azimuth',azimuthDeg:0,elevationDeg:0,beamIndex:0,predictionRow:0,target:''},ports:[input('control','Estimate / codebook'),output('control','Beam command')]},
  {type:'rf-metrics',label:'RF metric capture',group:'RF analysis & control',initials:'MET',description:'Collect native measurements as tabular rows',params:{columns:''},ports:[input('sensor','Metrics'),output('sensor','Rows')]},
  {type:'waveform-analysis',label:'Waveform analysis',group:'RF analysis & control',initials:'OFDM',description:'Native OFDM evaluation on selected path',params:{ap:'',ris:'',ue:''},ports:[output('sensor','Measurements')]},
@@ -258,7 +259,15 @@ export function validConnection(p:Project,c:{source?:string|null;target?:string|
  if(p.edges.some(e=>e.id!==exclude&&e.source===c.source&&e.target===c.target&&e.sourceHandle===c.sourceHandle&&e.targetHandle===c.targetHandle))return false;
  const multiple=(b.type==='ue'&&inp.id==='rf-in')||(b.type==='features'&&inp.id==='sensor-in')||(['rf-metrics','lidar-study-evaluation','isac-codebook-evaluation','multiuser-scene'].includes(b.type)&&inp.id==='sensor-in');
  if(!multiple&&p.edges.some(e=>e.id!==exclude&&e.target===c.target&&e.targetHandle===c.targetHandle))return false;
- const visit=(id:string,seen:Set<string>):boolean=>{if(id===c.source)return true;if(seen.has(id))return false;seen.add(id);return p.edges.filter(e=>e.id!==exclude&&e.source===id).some(e=>visit(e.target,seen))};
+ // Only incoming control-delay edges break dependencies between ticks.
+ // Validate every instantaneous path, even when importing edges in any order.
+ if(b.type==='control-delay'&&inp.id==='control-in')return true;
+ const visit=(id:string,seen:Set<string>):boolean=>{
+  if(id===c.source)return true;
+  if(seen.has(id))return false;
+  seen.add(id);
+  return p.edges.filter(e=>e.id!==exclude&&e.source===id&&!(e.targetHandle==='control-in'&&p.nodes.find(n=>n.id===e.target)?.type==='control-delay')).some(e=>visit(e.target,seen));
+ };
  if(visit(c.target,new Set()))return false;
  return true;
 }
