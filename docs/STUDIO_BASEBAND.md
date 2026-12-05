@@ -124,7 +124,8 @@ DATA REQUIRED states remain unchanged. This is software parity, not evidence
 of newly measured radio accuracy.
 
 
-The final focused suite contains **106 passing tests**, including 34 signal,
+The final full regression contains **1,241 passing tests** (two existing
+deprecation warnings). The focused suite contains **106 passing tests**, including 34 signal,
 67 propagation and five integration cases. Authenticated browser workflows
 cover both presets, waveform/spectrum, CSI and CSV exports, motion and the
 paired power-to-EVM study. All 22 reference browser runs and the prior Studio

@@ -3233,7 +3233,7 @@ Change budget: 18–24 code/test/docs files plus narrowly scoped browser evidenc
 ## Task: Studio maturity phase 2 — universal complex baseband engine
 Mode: Standard
 Risk: High (shared graph registry and CI)
-Confidence: Guarded
+Confidence: Stable — final regression, parity, clean wheel and browser checks
 Operational risk: Broad / Partial (additive typed ports and execution blocks)
 Affected: Studio graph registry, baseband signal/propagation modules, temporal motion, frontend, tests, documentation, screenshots and CI.
 Rollback plan: revert scoped backend, UI and documentation/CI commits on the feature branch. Preserve existing scalar RF semantics and frozen reference files.
@@ -3248,7 +3248,7 @@ Rollback plan: revert scoped backend, UI and documentation/CI commits on the fea
 
 ### Review
 - Eight new stateless types, 53 total (52 stateless plus Control Delay); existing scalar RF route and all 22 reference graphs unchanged. Two additive GUI presets execute actual graph artifacts.
-- 106 final focused tests passed (34 signal, 67 propagation, 5 integration). Earlier full regression collected 1,227 tests, all passed; 14 additional propagation validation cases passed in the final focused run. Final all-suite rerun pending.
+- Final all-suite regression: 1,241 passed, two pre-existing deprecation warnings; 106 focused tests (34 signal, 67 propagation, 5 integration). Existing Phase Controller → I/Q RIS beam-command graph also executed, independently of oracle focus.
 - Independent pre-baseband graph capture at remote d0971031: 22/22 parity, all 198 criteria, 2,268 numeric and 260 other result leaves exact, max absolute and relative delta 0. Exclude 15 elapsed timing values. Original 18 PASS, two known discrepancies and two DATA REQUIRED states remain.
 - Real Chromium browser: baseband 7/7, reference 22/22, graph 8/8, wizard 12/12, maturity 7/7, access/mount/visual/general regressions passed. Seven actual screenshots captured. TypeScript/production build and clean wheel verified, including byte-exact assets and both baseband modules.
 - Limits: finite aligned SISO frames, ideal scalar isotropic direct and quantized RIS coefficient, optional rounded sample delay. No serial RIS geometry, MIMO, calibrated element pattern/coupling, blind timing, CFO, fractional delay or hardware/measurement validation. Focus uses oracle geometry; receiver uses received pilots only, payload truth solely for evaluation.
