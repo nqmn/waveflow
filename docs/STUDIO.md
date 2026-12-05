@@ -79,6 +79,7 @@ Type a command and press Enter. The console uses the current GUI project.
 | `direct` / `sweep` / `paths` | Direct, sweep and path analysis |
 | `waveform` / `cascade` | Run OFDM or RF cascade |
 | `validate` | Run topology validation |
+| `dataset-generate` | Generate and attach an RF dataset using the configured builder |
 | `ml-train` / `ml-predict` | Train and run a frozen ML Predictor |
 | `ml-beam-evaluate` | Evaluate a wired predicted-azimuth RF link |
 | `clear` | Clear the console |
@@ -163,3 +164,82 @@ python tools/studio_predictor_smoke.py --screenshots
 ```
 
 Design references: [RFChain](https://github.com/Muhammad-Yunus/RFChain), [React Flow](https://reactflow.dev/), [scikit-rf](https://scikit-rf.org/), [GNU Radio Companion](https://wiki.gnuradio.org/index.php/GNURadioCompanion), [SystemVue](https://www.keysight.com/us/en/products/software/pathwave-design-software/pathwave-system-design.html), and [Sionna](https://nvlabs.github.io/sionna/). Studio has an original interface, using React Flow and scikit-rf directly. See [third-party frontend notices](../studio/public/THIRD_PARTY_NOTICES.txt).
+
+## 9. Generate RF datasets and train ML
+
+Choose **Dataset Generator + ML** from the presets (or drag a Dataset
+Generator from Sensor & AI). Wire its Rows port to Preprocessing, then
+ML Predictor and Prediction Output.
+
+![Dataset generator component and editable RF parameters](studio/dataset/01-generator-schematic.jpg)
+
+1. Select the generator and set its builder mode, sample count, seed, spatial
+   bounds and RF parameters. These are generator settings, separate from
+   Environment 2D / Scene 3D and the live link inspector.
+2. Click **Generate dataset** (or type `dataset-generate` in the Studio
+   terminal). The table is attached to this project automatically.
+3. In **Dataset**, inspect statistics, feature distributions, all rows and
+   the recorded generation settings. **Export dataset CSV** creates a
+   table compatible with both native CLI training scripts and Studio's ML
+   input; **Export dataset JSON** also retains provenance.
+4. Select **Use suggested features** to set native pre-decision features and
+   the `best_angle` regression target, or choose your own feature columns.
+   Click **Train model**, then **Use trained model** to attach the model.
+5. Set a new generator seed, click Generate dataset again, then **Run
+   prediction** using the frozen model. Keep the same builder/label semantics,
+   RF conditions and input feature schema for comparable experiments.
+6. To load in another project, open **ML Predictor workflow**, select
+   **Import CSV** or **Import dataset JSON**, configure the feature and target
+   columns using **Use suggested features** (or import a compatible frozen model), then Train model or Run
+   prediction. **Save project** preserves both the table and model.
+
+![Generated dataset and provenance](studio/dataset/02-dataset-viewer.jpg)
+
+![Feature distribution and paginated dataset rows](studio/dataset/06-dataset-distribution.jpg)
+
+![Training directly on the generated table](studio/dataset/03-training-results.jpg)
+
+![Frozen inference using newly generated samples](studio/dataset/04-frozen-inference.jpg)
+
+![Separate ML workflow with imported CSV](studio/dataset/05-csv-reloaded.jpg)
+
+Example (RIS-aware, 100 rows, seed 42, Random Forest, 11 suggested features,
+75/25 holdout): MAE 4.79°, RMSE 8.83°, R² 0.9893. On a fresh 100-row dataset
+with seed 43, frozen inference yields MAE 8.66°, RMSE 20.56°, R² 0.9526.
+Loading the exported CSV and model into a separate ML project reproduces
+the predictions and fingerprint. Re-training from the same exported CSV
+with the same settings reproduces the learned parameters. This is a
+synthetic geometry-label benchmark, not measured beamforming accuracy.
+
+| Mode | Native source | Label `best_angle` |
+| --- | --- | --- |
+| RIS-aware | [dataset_builder.py](../controller/beamsweeping/ml/tools/dataset_builder.py) | Signed geometric deflection, 31 columns |
+| Stratified | Same builder, spatial bins | Signed geometric deflection, 31 columns |
+| Static | [dataset_builder_static.py](../controller/beamsweeping/ml/tools/dataset_builder_static.py) | Unsigned geometric deflection with fixed AP/RIS, 33 columns |
+| SimRIS | [dataset_builder_simris.py](../controller/beamsweeping/ml/tools/dataset_builder_simris.py) | Signed simulated near-optimal beam deflection, 34 columns |
+
+Limits: 1–5,000 generated rows (8+ to train); stratified is capped by the
+number of distinct feasible bin combinations (default 507 before angular
+filtering; change the bins or reduce sample count if needed); SimRIS up to
+200 rows, 16×16 elements, scan step 5–30°. The SimRIS native probe calibration
+uses a fixed RF budget (20 dBm, 3+3 dBi gains, 20 MHz, 6 dB NF); its 0.5 dB
+near-maximum tie-break uses geometric aim. All modes use the actual Python
+CLI builder functions, with bounded settings and their original columns.
+
+Reproducibility: the JSON table and saved project record the effective
+parameters, seed, mode, label definition and a generation fingerprint of
+the columns/rows. Editing the generator does not change an already attached
+table; rerun explicitly. CSV retains numeric values, not the provenance.
+An imported fingerprint is recorded metadata, not an authenticated signature.
+
+**Research caution:** these are simulations, not measured RF datasets. The
+native labels are relative deflection, not absolute azimuth; the Studio
+azimuth controller refuses `best_angle`. Avoid using UE truth coordinates,
+departure-angle trig, aligned-link SNR/RSSI, and oracle diagnostics as
+features for a UE-blind predictor. The common preset's `d_ris_ue` assumes an
+independent range measurement; use the suggested native probe features in
+dynamic modes. Static mode has no probe SNR columns. A held-out row split or
+separate seed does not prove independent physical-scene or hardware
+generalization. General parameter sweeps over arbitrary RF graphs,
+measurement capture and live sensor generation remain separate future
+components.

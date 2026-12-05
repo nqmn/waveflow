@@ -90,12 +90,15 @@ def _config(data):
         kind = n.get("type")
         _require(isinstance(kind, str), "Node type must be a string")
         by_kind.setdefault(kind, []).append(ident)
-    for kind in ("data-input", "features", "ml-predictor"):
+    sources = by_kind.get("data-input", []) + by_kind.get("dataset-generator", [])
+    _require(len(sources) == 1, "Predictor graph needs exactly one data-input or dataset-generator component")
+    for kind in ("features", "ml-predictor"):
         _require(len(by_kind.get(kind, [])) == 1,
                  f"Predictor graph needs exactly one {kind} component")
     for kind in ("prediction-output", "controller"):
         _require(len(by_kind.get(kind, [])) <= 1, f"Predictor graph supports at most one {kind}")
-    source, features, predictor = (by_kind[kind][0] for kind in ("data-input", "features", "ml-predictor"))
+    source = sources[0]
+    features, predictor = (by_kind[kind][0] for kind in ("features", "ml-predictor"))
     output = next(iter(by_kind.get("prediction-output", [])), None)
     controller = next(iter(by_kind.get("controller", [])), None)
     required = [(source, features, "sensor-out", "sensor-in"),
@@ -125,7 +128,7 @@ def _config(data):
         _require(wire not in wires, "Duplicate wire in predictor graph")
         wires.append(wire)
     _require(all(wire in wires for wire in required),
-             "Predictor graph is disconnected; wire Data Input → Preprocessing → ML Predictor and any output")
+             "Predictor graph is disconnected; wire Data Input or Dataset Generator → Preprocessing → ML Predictor and any output")
     if controller:
         _require(controller_ris is not None, "Beam controller needs one wired RIS")
         competing = [e for e in edges if e.get("target") == controller_ris and e.get("targetHandle") == "control-in"]
@@ -159,6 +162,7 @@ def _config(data):
         _require(task == "regression", "Predicted azimuth controller requires a regression predictor")
         target = cp.get("target") or targets[0]
         _require(target in targets, "Beam controller target must be one of the predictor target columns")
+        _require(target != "best_angle", "Native builder best_angle is a local deflection, not absolute azimuth; use an explicitly converted azimuth target")
         beam = {"controller_id": controller, "ris_id": controller_ris, "policy": "predicted-azimuth",
                 "predictionRow": _number(cp.get("predictionRow", 0), "Prediction row", 0, MAX_ROWS - 1, integer=True),
                 "target": target}
@@ -498,8 +502,19 @@ def _plain(value, task):
 
 
 def _canonical(value):
+    # JavaScript's JSON.stringify represents 0.0 and 0 identically. Use a
+    # canonical numeric form so the same frozen parameters produce the same
+    # fingerprint and encoded size after browser export/import.
+    def normalize(v):
+        if isinstance(v, dict):
+            return {k: normalize(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [normalize(x) for x in v]
+        if isinstance(v, float) and math.isfinite(v) and v.is_integer() and abs(v) < 2**53:
+            return int(v)
+        return v
     try:
-        return json.dumps(value, sort_keys=True, allow_nan=False, separators=(",", ":"), ensure_ascii=False).encode()
+        return json.dumps(normalize(value), sort_keys=True, allow_nan=False, separators=(",", ":"), ensure_ascii=False).encode()
     except (TypeError, ValueError, OverflowError):
         raise ValidationError("Model artifact is not finite JSON") from None
 
@@ -513,6 +528,19 @@ def run_predictor(data):
     x, y, groups = _dataset(data, cfg, training)
     warnings = ["Tabular ML evaluates supplied features and labels; it does not authenticate measured data or execute live sensors.",
                 "Inference latency is measured host wall-clock time, including artifact validation and transform (batch average), not a device benchmark."]
+    # Native CLI builder columns can expose the geometric target directly or
+    # describe an already aligned link. Do not imply an independent RF predictor.
+    dataset = data["dataset"]
+    if dataset.get("source_kind") == "generated-rf" or (
+        "best_angle" in dataset["columns"] and {"aoa_sin", "aod_sin"}.issubset(dataset["columns"])
+    ):
+        warnings.append("RF dataset builder best_angle represents local beam deflection, not absolute azimuth. Generated labels are simulated, not hardware measurements.")
+        retrospective = {"ue_x", "ue_y", "ue_z", "aod_sin", "aod_cos", "snr_dB", "rssi_dBm",
+                         "geo_angle", "oracle_gain_dB", "geo_gain_dB"}
+        if "d_ris_ue" in cfg["features"]:
+            warnings.append("RIS-to-UE distance is valid for inference only when an independent range or position measurement is available.")
+        if retrospective.intersection(cfg["features"]):
+            warnings.append("Selected features include UE geometry, aligned-link or oracle diagnostics; verify availability before beam selection. Recovering a geometric label is not independent RF performance.")
     artifacts = {}
     result = {"algorithm": cfg["algorithm"], "task": cfg["task"], "feature_count": len(cfg["features"]),
               "target_count": len(cfg["targets"]), "features": cfg["features"], "targets": cfg["targets"],

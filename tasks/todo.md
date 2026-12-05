@@ -2998,3 +2998,31 @@ Change budget: isolated predictor module and tests, additive Studio dispatch/bea
 - Vite production build and wheel contents verified (17 manifests, predictor modules, GUI assets). Existing chunk-size warning remains.
 - Separate native CLI ML registry, general sensor and waveform graph, fixed-panel phase actuation, ONNX and live hardware remain out of scope; see docs/STUDIO_COMPONENTS.md. No third-party dataset or JTMKVision dependency. Both preset datasets are synthetic.
 - Feature branch only; no main/merge/tag/release changes.
+
+## Task: Studio CLI-backed Dataset Generator → ML Predictor
+Mode: Standard
+Risk: Medium
+Confidence: Stable
+Operational risk: Contained / Trivial
+Affected: Studio-only generated dataset adapter, typed source graph, GUI and documentation.
+Consumers: Studio CLI/API and existing ML graph (additive, old CSV source remains).
+Rollback plan: Revert feature-branch commit; no changes to main or native builders.
+Change budget: dedicated generator adapter, additive dispatcher and source validation, Studio GUI, integration tests, browser smoke, documentation and screenshots.
+[A: Generated RF data is synthetic; native best_angle is local deflection (mode-specific sign), not absolute RIS azimuth. Backend uses bounded existing builders and no arbitrary file paths. Existing CSV training and 17 frozen references remain compatible.]
+
+### Steps
+- [x] Inspect actual CLI builders and existing ML source schema.
+- [x] Adapt native generators and add typed source, generation UI, table/export.
+- [x] Verify direct and CSV reload training, source validation, reproducibility and resource bounds.
+- [x] Build, browser smoke, full regression, docs and screenshots.
+- [x] Prepare verified commit on feat/waveflow-studio-v2.1 only; verify remote tree during publication.
+
+### Review
+- 780 pytest tests passed (+31); two pre-existing deprecation warnings.
+- Four native modes verified for independent coordinate/angle equations, real CLI CSV parity, deterministic seeds, RNG isolation, source validation and suggested-feature train/frozen prediction.
+- Native 5,000-row RIS-aware table trains end-to-end (4,000/1,000 holdout); compact project payload ~2.93 MB. Synthetic labels only.
+- Real browser: generated 100 × 31 table, inspected histogram and paginated rows, trained RF on 11 suggested features, froze model, regenerated seed 43, exported/imported CSV and model in independent ML graph, exact predictions and model fingerprint; retraining exported CSV reproduces learned model. All four modes train via GUI. JSON/project round-trip and Studio CLI verified.
+- Fixed model checksum/encoded size across browser JSON integral-number normalization; regression test and browser assertions pass.
+- Six current GUI screenshots, build and wheel contents verified (native builders and 17 manifests included). Original GUI and ML browser smoke pass, all 17 reference browser outcomes retained (13 PASS, 2 research discrepancies, 2 DATA REQUIRED).
+- Limits: max 5,000 rows in geometry modes, stratified unique feasible-bin cap, SimRIS max 200 rows. Static unsigned vs dynamic signed relative beam labels; no automatic absolute azimuth or generic RF measurement capture. Generator config is independent of the live RF scene. General parameter sweeps and sensor adapters remain separate future components.
+- No changes to native CLI builders, main, releases, tags or merge state.

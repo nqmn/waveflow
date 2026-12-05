@@ -1,6 +1,6 @@
 export type Domain = 'rf' | 'sensor' | 'ml' | 'control';
 export type Port = { id: string; label: string; domain: Domain; dir: 'in'|'out' };
-export type Kind = 'ap'|'ris'|'ue'|'wall'|'rf-source'|'amp'|'filter'|'attenuator'|'rf-receiver'|'lidar'|'camera'|'radar'|'human'|'features'|'ml'|'controller'|'data-input'|'ml-predictor'|'prediction-output';
+export type Kind = 'ap'|'ris'|'ue'|'wall'|'rf-source'|'amp'|'filter'|'attenuator'|'rf-receiver'|'lidar'|'camera'|'radar'|'human'|'features'|'ml'|'controller'|'data-input'|'dataset-generator'|'ml-predictor'|'prediction-output';
 export type Params = Record<string, string|number|boolean>;
 export interface Component { id:string; type:Kind; name:string; x:number; y:number; z:number; dx:number; dy:number; params:Params }
 export interface Link { id:string; source:string; target:string; sourceHandle:string; targetHandle:string }
@@ -16,6 +16,33 @@ export interface PredictorArtifact extends Record<string,unknown> {
 }
 export interface MLDataset extends Record<string,unknown> {schema:'waveflow-ml-v1';columns:string[];rows:(number|string)[][];source_kind?:string}
 export const isMLDataset=(dataset?:Record<string,unknown>):dataset is MLDataset=>dataset?.schema==='waveflow-ml-v1';
+export function datasetSourceLabel(dataset:MLDataset):string{
+ return dataset.source_kind==='generated-rf'?'Generated RF simulation':dataset.source_kind==='synthetic-demo'?'Synthetic example':'Local dataset';
+}
+export function datasetProvenance(dataset?:MLDataset):Record<string,unknown>{
+ const p=dataset?.provenance;return p&&typeof p==='object'&&!Array.isArray(p)?p as Record<string,unknown>:{};
+}
+export function exportDatasetCSV(dataset:MLDataset):string{
+ // Preserve full numeric precision; protect textual spreadsheet-formula cells.
+ // JSON export retains unmodified textual values and generation provenance.
+ const cell=(v:number|string)=>{const s=typeof v==='string'&&/^[=+\-@\t\r]/.test(v)?"'"+v:String(v);return '"'+s.replaceAll('"','""')+'"';};
+ return [dataset.columns,...dataset.rows].map(row=>row.map(cell).join(',')).join('\n')+'\n';
+}
+export const DATASET_MODES=['ris-aware','stratified','static','simris'] as const;
+export const DATASET_REGRESSION_FEATURES=['d_ap_ris','d_ris_ue','aoa_sin','aoa_cos'] as const;
+export const DATASET_REGRESSION_TARGET='best_angle';
+// A CSV cannot retain provenance, but an unmodified native column schema
+// still supports the same feature suggestions as the generated JSON table.
+export function suggestedBeamFeatures(dataset?:MLDataset):string[]|undefined{
+ if(!dataset?.columns.includes(DATASET_REGRESSION_TARGET)||!DATASET_REGRESSION_FEATURES.every(c=>dataset.columns.includes(c)))return undefined;
+ const declared=datasetProvenance(dataset).suggested_features;
+ if(Array.isArray(declared)&&declared.length&&declared.every(c=>typeof c==='string'&&dataset.columns.includes(c)))return declared as string[];
+ const probes=['d_ap_ris','aoa_sin','aoa_cos',...Array.from({length:8},(_,i)=>'probe_snr_'+i)];
+ if(probes.every(c=>dataset.columns.includes(c)))return probes;
+ if(['spec_sin','spec_cos','align_cos','align_sin'].every(c=>dataset.columns.includes(c)))return ['d_ris_ue'];
+ return [...DATASET_REGRESSION_FEATURES];
+}
+
 export const ML_ACTIONS=['ml-train','ml-predict','ml-beam-evaluate'] as const;
 export const isMLAction=(a:string)=>ML_ACTIONS.some(action=>action===a);
 export interface Settings { engine:'lightris'|'simris'; seed:number; sweepAlgorithm:string; fov:number; step:number; pathAlgorithm:string; environment:string; scenario:number; frequencyGHz:number }
@@ -38,6 +65,7 @@ export const CATALOG:Entry[]=[
  {type:'camera',label:'Camera input',group:'Sensor & AI',initials:'CAM',description:'Planned RGB / depth sensor',params:{fps:30},ports:[output('sensor','Frames')],planned:true},
  {type:'radar',label:'Radar input',group:'Sensor & AI',initials:'RAD',description:'Ideal range / Doppler in ISAC reference',params:{range:30},ports:[output('sensor','Returns')]},
  {type:'data-input',label:'Dataset input (CSV)',group:'Sensor & AI',initials:'DATA',description:'Local tabular data for a predictor',params:{},ports:[output('sensor','Rows')]},
+ {type:'dataset-generator',label:'Dataset Generator',group:'Sensor & AI',initials:'GEN',description:'Native geometry / SimRIS beam data',params:{mode:'ris-aware',samples:100,seed:42,distanceMin:5,distanceMax:7,maxDeflection:180,xMin:0,xMax:20,yMin:0,yMax:20,zMin:.5,zMax:3,binsX:13,binsY:13,binsZ:3,txPower:20,apGain:3,ueGain:3,bandwidthMHz:20,noiseFigure:6,frequencyGHz:5.8,risElements:16,phaseBits:2,scanStep:5,scenario:1,apX:8,apY:10,apZ:.5,risX:15,risY:10,risZ:0},ports:[output('sensor','Rows')]},
  {type:'features',label:'Preprocessing',group:'Sensor & AI',initials:'FX',description:'Train-only scaling / reference features',params:{method:'standardize'},ports:[input('sensor','Sensor'),output('ml','Features')]},
  {type:'ml',label:'Reference ML inference',group:'Sensor & AI',initials:'ML',description:'Template-specific ML estimator',params:{model:'reference'},ports:[input('ml','Features'),output('control','Estimate')]},
  {type:'ml-predictor',label:'ML Predictor',group:'Sensor & AI',initials:'MLP',description:'Train or run a frozen tabular model',params:{algorithm:'decision-tree',task:'classification',features:'range_m,azimuth_deg',targets:'beam_index',groupColumn:'',testFraction:.25,seed:42},ports:[input('ml','Features'),output('control','Prediction')]},
@@ -51,7 +79,11 @@ export function makeLink(source:string,target:string,sourceHandle='rf-out',targe
 export const blank=():Project=>({version:1,name:'Untitled project',nodes:[],edges:[],settings:{...settings}});
 export function preset(key:string):Project{
  const p=blank();
- if(key==='ml-beam'){
+ if(key==='dataset-generator'){
+ p.name='RF dataset generation & ML';
+ p.nodes=[createComponent('dataset-generator','GEN1',0,0,25,110),createComponent('features','FEAT1',0,0,250,110),createComponent('ml-predictor','PRED1',0,0,475,110,{algorithm:'random-forest',task:'regression',features:DATASET_REGRESSION_FEATURES.join(','),targets:DATASET_REGRESSION_TARGET}),createComponent('prediction-output','OUT1',0,0,700,110)];
+ p.edges=[makeLink('GEN1','FEAT1','sensor-out','sensor-in'),makeLink('FEAT1','PRED1','ml-out','ml-in'),makeLink('PRED1','OUT1','control-out','control-in')];
+ }else if(key==='ml-beam'){
  p.name='ML beam regression · synthetic example';
  p.nodes=[createComponent('data-input','DATA1',0,0,20,80),createComponent('features','FEAT1',0,0,235,80),createComponent('ml-predictor','PRED1',0,0,450,80,{algorithm:'ridge',task:'regression',features:'measured_bearing_deg,range_m',targets:'azimuth_deg',groupColumn:'capture_group'}),createComponent('controller','CTL1',0,0,665,80,{policy:'predicted-azimuth',predictionRow:0,target:'azimuth_deg'}),createComponent('prediction-output','OUT1',0,0,665,-90),createComponent('ap','AP1',0,2,235,290),createComponent('ris','RIS1',5,2,665,290),createComponent('ue','UE1',8,8,880,290)];
  p.edges=[makeLink('DATA1','FEAT1','sensor-out','sensor-in'),makeLink('FEAT1','PRED1','ml-out','ml-in'),makeLink('PRED1','CTL1','control-out','control-in'),makeLink('PRED1','OUT1','control-out','control-in'),makeLink('CTL1','RIS1','control-out','control-in'),makeLink('AP1','RIS1'),makeLink('RIS1','UE1')];

@@ -34,7 +34,7 @@ waveflow web
 
 Open **http://127.0.0.1:5000/studio/** in your browser. The original GUI is still available at `/`, and the original `waveflow` and `waveflow ui` commands remain available.
 
-Studio combines a node-based schematic editor, physical environment, RF simulation, result inspection and a bottom WaveFlow terminal. It uses the existing Python simulation engine, not a JavaScript approximation.
+Studio combines a node-based schematic editor, physical environment, RF simulation, result inspection and a bottom WaveFlow terminal. It uses the existing Python simulation engine, not a JavaScript approximation. The standalone ML workflow can generate native RF beam datasets, inspect and export CSV, train models, and run frozen-model inference without an external application.
 
 **[Studio user guide with screenshots](docs/STUDIO.md)** · **[17 reproducible reference experiments](docs/STUDIO_TEMPLATES.md)** · **[Component coverage and roadmap](docs/STUDIO_COMPONENTS.md)** · **[INSTALL.md](INSTALL.md)**
 
