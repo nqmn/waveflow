@@ -17,8 +17,8 @@ export interface ValidationReport {
 export const RESEARCH_ACTIONS=['single-beam','multi-select','cooperative','lidar','tracking','ml-beam','phase-compare','paper','simris-reference','liu2024','vordonis2025','nazar-channel','nazar-gnn','deepsense','zakeri-kd','sigma-isac','jrdb-human','csi-forecast','ml-train','ml-predict','ml-beam-evaluate'];
 export function actionLabel(a:string){return ({'single-beam':'Single-RIS beamforming','multi-select':'Multi-RIS selection','cooperative':'Cooperative phase alignment','lidar':'LiDAR localization','tracking':'Adaptive human tracking','ml-beam':'ML-assisted beamforming','phase-compare':'Phase quantization comparison','paper':'Published research validation','simris-reference':'SimRIS published-model validation','liu2024':'Liu et al. reference','vordonis2025':'Vordonis et al. reference','nazar-channel':'Nazar LiDAR–RIS channel','nazar-gnn':'Nazar multi-user GNN','deepsense':'DeepSense measured beams','zakeri-kd':'Lightweight knowledge distillation','sigma-isac':'SiGMA-inspired ISAC','jrdb-human':'JRDB human detection','csi-forecast':'Temporal CSI forecasting & RF policy','ml-train':'ML Predictor · training & holdout','ml-predict':'ML Predictor · frozen inference','ml-beam-evaluate':'ML Predictor · native RF evaluation','connect':'RIS connect','direct':'Direct link','cascade':'RF cascade','sweep':'Beam sweep'} as Record<string,string>)[a]??a}
 const strList=(v:unknown):string[]=>Array.isArray(v)?v.filter(x=>typeof x==='string'):typeof v==='string'?[v]:[];
-export async function getReferenceTemplate(id:string):Promise<ReferenceTemplate>{
- const r=await fetch('/studio/api/templates/'+encodeURIComponent(id));
+export async function getReferenceTemplate(id:string,signal?:AbortSignal):Promise<ReferenceTemplate>{
+ const r=await fetch('/studio/api/templates/'+encodeURIComponent(id),{signal});
  const body=await r.json();
  if(!r.ok||body.error||!body.template)throw Error(body.error||'Reference template unavailable');
  return body.template;

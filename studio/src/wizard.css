@@ -1,0 +1,29 @@
+.project-wizard{margin:auto;padding:0;width:min(780px,calc(100% - 30px));max-height:calc(100dvh - 30px);border:1px solid var(--line,#d6e1e8);border-radius:15px;background:var(--panel,#fff);color:var(--text,#10293c);box-shadow:0 20px 70px #06182770;overflow:auto}
+.project-wizard::backdrop{background:#0a1c2f9e}
+.project-wizard header,.project-wizard footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:17px 23px;border-bottom:1px solid var(--line,#d6e1e8)}
+.project-wizard footer{border-bottom:0;border-top:1px solid var(--line,#d6e1e8)}
+.project-wizard h2{font-size:24px;margin:3px 0 0}
+.project-wizard h3{font-size:18px;margin:0 0 8px}
+.wizard-kicker{font-size:11px;font-weight:750;letter-spacing:.09em;color:var(--muted,#465f71)}
+.wizard-content{padding:18px 23px}
+.wizard-content p{margin:0 0 12px}
+.wizard-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.project-wizard button{font:inherit;color:inherit;cursor:pointer;background:var(--panel,#fff);border:1px solid var(--line,#d6e1e8);border-radius:8px}
+.project-wizard button:hover:not(:disabled){border-color:#218889}
+.project-wizard button:disabled{opacity:.55;cursor:not-allowed}
+.wizard-options button{display:flex;flex-direction:column;gap:5px;text-align:left;padding:12px;min-width:0}
+.wizard-options button svg{color:#198b8a;margin-bottom:4px}
+.wizard-options span,.wizard-note{font-size:13px;line-height:1.45;color:var(--muted,#455c6d)}
+.project-wizard footer button,.wizard-close{display:inline-flex;align-items:center;gap:7px;padding:8px 12px}
+.project-wizard .wizard-primary{background:#126e74;color:#fff;border-color:#126e74}
+.wizard-spacer{flex:1}
+.wizard-fields{display:grid;gap:10px;max-width:430px}
+.wizard-fields label{display:grid;gap:4px;font-weight:620}
+.wizard-fields input,.wizard-fields select{font:inherit;color:inherit;background:var(--panel,#fff);border:1px solid var(--line,#d6e1e8);border-radius:7px;padding:8px}
+.wizard-review{display:grid;grid-template-columns:max-content 1fr;gap:7px 12px;margin:14px 0}
+.wizard-review dt{font-weight:700}.wizard-review dd{margin:0}
+.wizard-error{color:#b1453d}
+.studio[data-theme=dark] .project-wizard{background:#13283b;color:#e9f3f8}
+.studio[data-theme=dark] .wizard-error{color:#f7a79d}
+@media(max-width:640px){.wizard-options{grid-template-columns:repeat(2,minmax(0,1fr))}.project-wizard header,.project-wizard footer,.wizard-content{padding:11px 13px}}
+@media(max-width:360px){.wizard-options{grid-template-columns:1fr}}

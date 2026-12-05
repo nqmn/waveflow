@@ -2,6 +2,31 @@
 
 An experimental browser workspace for designing, simulating and inspecting RIS-assisted wireless systems. Studio uses WaveFlow's existing Python runtime and is available on the feature branch, not the published 2.0 release.
 
+## New Project: Guided Wizard
+
+Click **New** to choose **Guided Wizard**, **Reference Templates**, or
+**Blank / Advanced**. The wizard offers 12 starting workflows:
+
+1. Choose a link, RF cascade, dataset/ML workflow, or reference experiment.
+2. Configure the project name and seed for an editable starter. Indoor/outdoor
+   is also selectable for the direct, single RIS and multi-RIS starters.
+3. Review the components and the next action, then create the canvas.
+   For a reference starter, the wizard loads an editable copy without
+   changing the original inputs, expected values or tolerances.
+
+You can cancel without changing the current canvas. After creating or
+loading a project, **Undo** restores the previous canvas. More radio and
+ML settings are available in the canvas properties. On reference projects,
+use **Run simulation → Validate results**. A known published discrepancy,
+such as Johari's two BER checks, is not treated as a pass.
+
+![New Project options](studio/wizard/01-new-project.jpg)
+
+![Guided Wizard workflow selection](studio/wizard/02-workflows.jpg)
+
+Browser regression: start Studio, install Playwright and Chromium, then run
+`python tools/studio_wizard_smoke.py http://127.0.0.1:5000/studio/`.
+
 ## 1. Start
 
 ```bash
