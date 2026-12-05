@@ -175,8 +175,25 @@ def _pilots(direct, g, reflected, subframes, uplink_w, noise_w, rng):
     return orth_error, reconstruction, noisy_rmse, np.concatenate(observed, axis=1)
 
 
-def run_nazar_channel(data):
-    """Paper geometry and model checks plus an explicitly synthetic channel sample."""
+def evaluate_nazar_channel(data, geometry=None):
+    """Evaluate the fixed-dimension channel model on explicit geometry.
+
+    Legacy replay uses the published/synthetic fixture. The component
+    consumes wired endpoint coordinates; paper audit expectations stay fixed.
+    """
+    if geometry is None:
+        bs, ris, users = _BS, _RIS, _USERS
+    else:
+        try:
+            bs, ris, users = (np.asarray(value, dtype=float) for value in geometry)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("Invalid multiuser channel geometry") from exc
+        if (bs.shape != (3,) or ris.shape != (3,) or users.shape != (_U, 3)
+                or not all(np.isfinite(a).all() for a in (bs, ris, users))):
+            raise ValidationError("Channel audit requires a BS, RIS and five 3D user locations")
+        if min(_distance(bs, ris), *(_distance(bs, u) for u in users),
+               *(_distance(ris, u) for u in users)) <= 1e-9:
+            raise ValidationError("Channel audit endpoints must have distinct positions")
     if not isinstance(data, dict):
         raise ValidationError("Project must be an object")
     settings = data.get("settings", {})
@@ -194,17 +211,17 @@ def run_nazar_channel(data):
     pd, pu, noise_w = map(_watts, (downlink_dbm, uplink_dbm, noise_dbm))
     channel_rng = np.random.default_rng(np.random.SeedSequence([seed, 0]))
     pilot_rng = np.random.default_rng(np.random.SeedSequence([seed, 1]))
-    d_br = _distance(_BS, _RIS)
-    d_bu = np.array([_distance(_BS, u) for u in _USERS])
-    d_ru = np.array([_distance(_RIS, u) for u in _USERS])
+    d_br = _distance(bs, ris)
+    d_bu = np.array([_distance(bs, u) for u in users])
+    d_ru = np.array([_distance(ris, u) for u in users])
     l_br = _pathloss(d_br)
     l_bu = np.array([_pathloss(d, direct=True) for d in d_bu])
     l_ru = np.array([_pathloss(d) for d in d_ru])
     a_br, a_bu, a_ru = _amplitude(l_br), _amplitude(l_bu), _amplitude(l_ru)
     los_weight, nlos_weight = _rician_weights(k)
-    bs_dir = _unit(_BS, _RIS)
-    ris_bs_dir = _unit(_RIS, _BS)
-    ris_users_dir = np.array([_unit(_RIS, u) for u in _USERS])
+    bs_dir = _unit(bs, ris)
+    ris_bs_dir = _unit(ris, bs)
+    ris_users_dir = np.array([_unit(ris, u) for u in users])
     a_bs, a_ris_bs = _steering_bs(bs_dir), _steering_ris(ris_bs_dir)
     a_ris_users = np.array([_steering_ris(direction) for direction in ris_users_dir])
     g_los = np.outer(a_bs, a_ris_bs.conj())
@@ -260,9 +277,10 @@ def run_nazar_channel(data):
     ]
     # Independent 3D trigonometric formula and explicit scalar element indexing.
     direction_error = 0.0
-    for i, u in enumerate(_USERS):
-        az = math.atan2(u[1], u[0])
-        el = math.atan2(u[2], math.hypot(u[0], u[1]))
+    for i, u in enumerate(users):
+        relative = u - ris
+        az = math.atan2(relative[1], relative[0])
+        el = math.atan2(relative[2], math.hypot(relative[0], relative[1]))
         explicit = [cmath.exp(1j * (iy * math.sin(az) * math.cos(el) + iz * math.sin(el)))
                     for iz in range(_SIDE) for iy in range(_SIDE)]
         direction_error = max(direction_error, float(np.max(np.abs(a_ris_users[i] - explicit))))
@@ -309,7 +327,7 @@ def run_nazar_channel(data):
             "desired_w": float(desired[i]), "interference_w": float(interference[i]),
             "sinr_db": float(10*math.log10(sinr[i])), "rate_bps_hz": float(rates[i]),
         }
-        for i, u in enumerate(_USERS)
+        for i, u in enumerate(users)
     ]
     result = {
         "source_doi": _DOI, "source_url": f"https://doi.org/{_DOI}",
@@ -341,8 +359,8 @@ def run_nazar_channel(data):
         "action": "nazar-channel",
         "result": result, "rows": rows, "trace": trace, "user_rows": user_rows,
         "artifacts": {
-            "bs_position_m": _BS.tolist(), "ris_position_m": _RIS.tolist(),
-            "synthetic_ue_positions_m": _USERS.tolist(),
+            "bs_position_m": bs.tolist(), "ris_position_m": ris.tolist(),
+            "synthetic_ue_positions_m": users.tolist(),
             "channel_shapes": {"direct": [_U, _M], "ris_user": [_U, _N],
                                "ris_bs": [_M, _N], "effective": [_U, _M]},
             "continuous_ris_phase_grid_deg": (np.degrees(np.angle(phi)) % 360).reshape(_SIDE, _SIDE).tolist(),
@@ -350,8 +368,10 @@ def run_nazar_channel(data):
             "uplink_received_pilot_imag": pilot_observation.imag.tolist(),
         },
         "warnings": [
-            "The article supplies the BS/RIS positions and array sizes, but not its original KITTI/SFA3D user coordinates. "
-            "The five users here are synthetic, fixed fixtures; graph coordinates do not select or modify this reference.",
+            "The article supplies the BS/RIS positions and array sizes, but not its original KITTI/SFA3D user coordinates. " +
+            ("The five users here are synthetic, fixed fixtures; graph coordinates do not select or modify this reference."
+             if geometry is None else
+             "The five editable user positions are wired graph geometry; original paper/fixture audit targets remain fixed."),
             "Eqs. 1/2/7 give positive path loss in dB. Channel amplitudes use 10^(-PL/20), not the dB number itself. "
             "The paper's Table 1 noise is written as -100 dB; this fixture explicitly interprets it as -100 dBm "
             "to use watts consistently with transmit-power settings. K is linear.",
@@ -375,3 +395,8 @@ def run_nazar_channel(data):
             "reference": "Section 3.2 Eqs. 1–16 and 18–21; Table 1. Synthetic geometry and numerical audit, not GNN curves",
         },
     }
+
+
+def run_nazar_channel(data):
+    """Legacy fixed-geometry reference replay."""
+    return evaluate_nazar_channel(data)

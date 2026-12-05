@@ -1,13 +1,14 @@
 """Stateless typed DAG runtime for the Studio component canvas.
 
 Edges carry actual in-memory artifacts, not UI decorations. RF handlers delegate
-to native WaveFlow actions; numerical research references retain their separate
-frozen validation actions. No arbitrary code, filesystem paths or URLs execute.
+to native WaveFlow actions; migrated research components execute the same
+methods through typed dependencies. No arbitrary code, paths or URLs execute.
 """
 from collections import defaultdict
 import hashlib
 import heapq
 import json
+from threading import RLock
 
 from app.validators import ValidationError
 
@@ -49,6 +50,50 @@ MAX_HEAVY = 8
 MAX_OUTPUT_BYTES = 24_000_000
 HEAVY = {"dataset-generator", "ml-predictor", "ml", "beam-sweep", "waveform-analysis", "path-selection"}
 CONTEXT = {"human", "wall"}
+
+
+# Research stages extend the same registry. Import lazily when planning so the
+# numerical kernels can themselves import Studio's validated native helpers.
+_RESEARCH_MODULES = (
+    "app.studio_graph_research_rf",
+    "app.studio_graph_research_sensing",
+    "app.studio_graph_research_ml",
+    "app.studio_graph_research_csi",
+)
+_RESEARCH_HANDLERS = {}
+_research_registered = False
+_RESEARCH_LOCK = RLock()
+
+
+def register_research_components():
+    """Register the finite built-in component extensions exactly once."""
+    global _research_registered
+    with _RESEARCH_LOCK:
+        if _research_registered:
+            return
+        from importlib import import_module
+        extensions = [import_module(name) for name in _RESEARCH_MODULES]
+        ports, handlers = {}, {}
+        fan_in, optional, heavy = set(), set(), set()
+        for module in extensions:
+            if set(module.PORTS) != set(module.HANDLERS) or (set(module.PORTS) & (set(PORTS) | set(ports))):
+                raise RuntimeError("Invalid research component registry")
+            ports.update(module.PORTS)
+            handlers.update(module.HANDLERS)
+            fan_in.update(module.FAN_IN)
+            optional.update(module.OPTIONAL_INPUTS)
+            heavy.update(module.HEAVY)
+        PORTS.update(ports)
+        FAN_IN.update(fan_in)
+        OPTIONAL_INPUTS.update(optional)
+        HEAVY.update(heavy)
+        _RESEARCH_HANDLERS.update(handlers)
+        _research_registered = True
+
+
+def component_types():
+    register_research_components()
+    return frozenset(PORTS)
 
 
 def _plan(nodes, edges):
@@ -112,7 +157,8 @@ def run_graph(data, nodes, edges, settings, selection, run_project, json_safe):
     from app.studio_graph_sensors import HANDLERS as sensors
     from app.studio_graph_ml import HANDLERS as ml
 
-    handlers = {**rf, **sensors, **ml}
+    register_research_components()
+    handlers = {**rf, **sensors, **ml, **_RESEARCH_HANDLERS}
     if set(handlers) != set(PORTS):
         raise RuntimeError("Component handler registry does not match the graph port contract")
     by_id, incoming, outgoing, order = _plan(nodes, edges)
@@ -169,7 +215,7 @@ def run_graph(data, nodes, edges, settings, selection, run_project, json_safe):
         if isinstance(notes, list):
             warnings.extend(f"{ident}: {w}" for w in notes if isinstance(w, str))
     warnings.insert(0, "Graph execution is a finite acyclic simulation, not a continuous feedback or hardware runtime. "
-                       "Frozen paper-specific results are validated separately.")
+                       "Reference validation compares graph results with immutable original criteria.")
     return {
         "action": "graph-run",
         "result": {"executed_nodes": len(nodes), "edges": len(used_edges),

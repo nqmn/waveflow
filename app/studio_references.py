@@ -36,12 +36,17 @@ def _phase_metrics(response):
 
 
 def _single_beam(data, run_project):
+    (ap, ris, ue), _ = _endpoints(data)
+    native = run_project({**data, "action": "connect"})
+    return _beam_pattern_from_native(ap, ris, native)
+
+
+def _beam_pattern_from_native(ap, ris, native):
+    """Evaluate the array diagnostic from an already completed native link."""
     from app.studio import _freq, _number
     from core.physics import Physics
     from risnet.arrays.steering import linear_steering_phases, normalized_array_factor_dB
 
-    (ap, ris, ue), _ = _endpoints(data)
-    native = run_project({**data, "action": "connect"})
     original = native["result"]
     angle = float(original["beam_angle"])
     freq = _freq(ris["params"], _freq(ap["params"])) * 1e9

@@ -6,8 +6,8 @@ import pytest
 
 pytest.importorskip("flask")
 from app.studio import run_project
-from app.studio_graph import PORTS, MAX_NODES
-from app.studio_templates import get_template
+from app.studio_graph import PORTS, MAX_NODES, register_research_components, _RESEARCH_HANDLERS
+from app.studio_templates import get_legacy_template
 from app.validators import ValidationError
 from web_auth_helpers import test_app as create_app, signed_client
 
@@ -46,8 +46,9 @@ def test_registry_covers_every_catalog_type():
     from app.studio_graph_rf import HANDLERS as rf
     from app.studio_graph_sensors import HANDLERS as sensor
     from app.studio_graph_ml import HANDLERS as ml
-    assert set(PORTS) == set(rf) | set(sensor) | set(ml)
-    assert len(PORTS) == len(rf) + len(sensor) + len(ml)
+    register_research_components()
+    assert set(PORTS) == set(rf) | set(sensor) | set(ml) | set(_RESEARCH_HANDLERS)
+    assert len(PORTS) == len(rf) + len(sensor) + len(ml) + len(_RESEARCH_HANDLERS)
 
 
 def test_auth_api_cli_order_fingerprint_and_no_project_mutation():
@@ -152,7 +153,7 @@ RF_AND_CSI = [
 
 @pytest.mark.parametrize("slug", RF_AND_CSI)
 def test_reference_project_generic_component_execution(slug):
-    frozen = get_template(slug)["project"]
+    frozen = get_legacy_template(slug)["project"]
     before = deepcopy(frozen)
     result = run_project({**frozen, "action": "graph-run"})
     assert frozen == before
@@ -170,7 +171,7 @@ def test_reference_project_generic_component_execution(slug):
 
 
 def test_sigma_component_variant_requires_explicit_synthetic_association():
-    original = get_template("16-sigma-isac")["project"]
+    original = get_legacy_template("16-sigma-isac")["project"]
     frozen = deepcopy(original)
     with pytest.raises(ValidationError, match="explicit known-target association"):
         run_project({**original, "action": "graph-run"})
@@ -190,7 +191,7 @@ SPECIALIZED = [
 @pytest.mark.parametrize("slug", SPECIALIZED)
 def test_specialized_reference_rf_subgraphs_and_explicit_model_boundary(slug):
     """Exercise generic RF blocks without replacing the paper-specific numerical method."""
-    frozen = get_template(slug)["project"]
+    frozen = get_legacy_template(slug)["project"]
     before = deepcopy(frozen)
     with pytest.raises(ValidationError, match="specific to its reference experiment"):
         run_project({**frozen, "action": "graph-run"})

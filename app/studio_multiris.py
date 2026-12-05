@@ -86,7 +86,7 @@ def _best_joint_phases(coefficients, bits):
 
 
 def _native_selection(data, ap, ue, panels, run_project):
-    rows = []
+    candidates = []
     for panel in panels:
         child = deepcopy(data)
         child["action"] = "connect"
@@ -94,8 +94,14 @@ def _native_selection(data, ap, ue, panels, run_project):
             **child.get("selection", {}),
             "ap": ap["name"], "ue": ue["name"], "ris": panel["name"],
         }
-        payload = run_project(child)
-        metrics = payload["result"]
+        candidates.append((panel, run_project(child)["result"]))
+    return _rank_native_links(ap, ue, candidates)
+
+
+def _rank_native_links(ap, ue, candidates):
+    """Rank per-route native results without re-executing the transmitter."""
+    rows = []
+    for panel, metrics in candidates:
         snr = metrics.get("snr_dB")
         power = metrics.get("pwr_dBm")
         # Only finite native link estimates are ranked; a numerical estimate

@@ -21,7 +21,7 @@ _MANIFEST = (
 _SCHEMA = 1
 
 
-def get_template(template_id):
+def get_legacy_template(template_id):
     if not isinstance(template_id, str) or template_id not in _MANIFEST:
         raise ValidationError("Unknown reference template")
     # Only packaged, explicitly allowlisted paths; no client-controlled filesystem paths.
@@ -30,10 +30,19 @@ def get_template(template_id):
     return template
 
 
+def get_template(template_id):
+    """Return the migrated editable copy; original manifest stays immutable."""
+    from app.studio_template_migration import migrate_project
+    template = get_legacy_template(template_id)
+    project, result_id = migrate_project(template["project"], template["action"])
+    return {**template, "project": project, "graph_migrated": True,
+            "result_node_id": result_id}
+
+
 def list_templates():
     return [
-        {key: value for key, value in get_template(template_id).items()
-         if key not in ("project", "checks")}
+        {**{key: value for key, value in get_legacy_template(template_id).items()
+            if key not in ("project", "checks")}, "graph_migrated": True}
         for template_id in _MANIFEST
     ]
 
@@ -49,8 +58,9 @@ def _canonical(project):
         key=lambda e: tuple(str(e[k]) for k in ("source", "target", "sourceHandle", "targetHandle")),
     )
     canonical = {"nodes": node_list, "edges": edge_list, "settings": settings, "selection": selection}
-    if project.get("dataset") is not None:
-        canonical["dataset"] = project["dataset"]
+    for key in ("dataset", "datasets", "predictor_model", "predictor_models"):
+        if project.get(key) is not None:
+            canonical[key] = project[key]
     return canonical
 
 
@@ -107,7 +117,9 @@ def validate_template(data, run_project):
     modified = reference_hash != project_hash
     # Templates contain only paths and expected values. No client-supplied
     # reference, arbitrary formula evaluation, or filesystem write is allowed.
-    run = run_project({**deepcopy(project), "action": template["action"]})
+    from app.studio_template_migration import reference_result
+    graph_run = run_project({**deepcopy(project), "action": "graph-run"})
+    run = reference_result(graph_run, template["action"], template["result_node_id"])
     data_required = bool(template.get("dataset_required") and not run.get("result", {}).get("dataset_ready", False))
     fixture_only = data_required and bool(run.get("result", {}).get("evaluated"))
     checks = ([{**c, "actual": None, "passed": False, "status": "not_run"} for c in template["checks"]]
@@ -116,7 +128,7 @@ def validate_template(data, run_project):
     status = "fixture_only" if fixture_only else "data_required" if data_required else "pass" if passed else "fail"
     warnings = list(run.get("warnings", []))
     if modified:
-        warnings.insert(0, "Project differs from the frozen reference. Results are still compared with original targets; reload the template to validate the baseline.")
+        warnings.insert(0, "Project differs from the default migrated reference. Results are still compared with the original frozen targets; reload the template to validate the baseline.")
     return {
         "schema": _SCHEMA,
         "template_id": template["id"],
@@ -127,6 +139,7 @@ def validate_template(data, run_project):
         "status": status,
         "checks": checks,
         "run": run,
+        "graph_run": graph_run,
         "warnings": warnings,
         "project": deepcopy(project),
         "reference_fingerprint": reference_hash,

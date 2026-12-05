@@ -169,7 +169,64 @@ def _pose(value):
     return {k: float(v) for k, v in zip(("x", "y", "z"), value)}
 
 
-def run_sigma_isac(data):
+def _trajectory(initial, settings):
+    """One explicit timestamped actor trajectory, shared by sensor/RF stages."""
+    from app.studio import _number
+
+    frames = _number(settings, "frames", 24, 2, 48, integer=True)
+    dt = _number(settings, "frameInterval", .25, .01, 2.)
+    velocity = np.array([_number(settings, "sigmaVelocityX", 1.4, -15., 15.),
+                         _number(settings, "sigmaVelocityY", 0., -15., 15.), 0.])
+    speed = np.linalg.norm(velocity)
+    heading = velocity[:2] / speed if speed > 0 else np.array([1., 0.])
+    seed = _number(settings, "seed", 42, 0, 2**32 - 1, integer=True)
+    return {"frames": frames, "dt": dt, "velocity": velocity.tolist(),
+            "heading": heading.tolist(), "seed": seed,
+            "positions": [(initial + i*dt*velocity).tolist() for i in range(frames)]}
+
+
+def _wall_geometry(nodes):
+    from app.studio import _number
+
+    walls = []
+    wall_artifacts = []
+    for node in nodes:
+        if node["type"] != "wall":
+            continue
+        p = node["params"]
+        start = _xyz(node)
+        end = np.array([_number(p, ["endX", "x2"], start[0] + 2, -1e4, 1e4),
+                        _number(p, ["endY", "y2"], start[1], -1e4, 1e4)])
+        if np.linalg.norm(start[:2] - end) < 1e-8:
+            raise ValidationError("SiGMA wall must have nonzero length")
+        height = _number(p, ["height", "heightM"], 8, .01, 100.)
+        walls.append((start[:2], end, start[2], start[2] + height))
+        wall_artifacts.append({"name": node["name"], "start": _pose(start),
+                               "end": _pose(np.r_[end, start[2]]), "height_m": height})
+    return walls, wall_artifacts
+
+
+def _lidar_observation(i, target, heading, sensor, walls, max_range, noise, seed):
+    """Prior-associated, unlabelled visible cuboid point measurements."""
+    return _point_cloud(sensor, target, heading, walls, max_range, noise,
+                        np.random.default_rng(np.random.SeedSequence([seed, i])),
+                        _clear(sensor, target, walls))
+
+
+def _radar_observation(i, time_s, target, velocity, radar, walls, radar_range, radar_wavelength):
+    """Ideal monostatic radar return, with positive Doppler toward the sensor."""
+    radar_direction, radar_distance = _unit(target - radar)
+    radar_visible = _clear(radar, target, walls) and radar_distance <= radar_range
+    radial_velocity = float(velocity @ radar_direction)
+    radar_doppler = -2 * radial_velocity / radar_wavelength
+    return {"site_id": "illustrative-local-site", "trajectory_id": 1,
+            "frame_id": f"frame-{i:03d}", "time_s": time_s, "detected": bool(radar_visible),
+            "range_m": radar_distance if radar_visible else None,
+            "radial_velocity_m_s": radial_velocity if radar_visible else None,
+            "doppler_Hz": float(radar_doppler) if radar_visible else None}
+
+
+def _evaluate_sigma_isac(data, *, synchronized=None):
     """Compute synchronized local-site frames and source-derived labels.
 
     Analytical two-hop narrowband scalar component channels are kept separate
@@ -198,32 +255,16 @@ def run_sigma_isac(data):
         raise ValidationError("sigmaCodebook must be 256 or 1024")
     az_half = _number(settings, "sigmaAzFov", 45., 1., 80.)
     el_half = _number(settings, "sigmaElFov", 20., 1., 80.)
-    frames = _number(settings, "frames", 24, 2, 48, integer=True)
-    dt = _number(settings, "frameInterval", .25, .01, 2.)
-    velocity = np.array([_number(settings, "sigmaVelocityX", 1.4, -15., 15.),
-                         _number(settings, "sigmaVelocityY", 0., -15., 15.), 0.])
-    speed = np.linalg.norm(velocity)
-    heading = velocity[:2] / speed if speed > 0 else np.array([1., 0.])
-    seed = _number(settings, "seed", 42, 0, 2**32 - 1, integer=True)
+    trajectory = _trajectory(initial, settings) if synchronized is None else synchronized["trajectory"]
+    frames, dt, seed = trajectory["frames"], trajectory["dt"], trajectory["seed"]
+    velocity, heading = np.asarray(trajectory["velocity"]), np.asarray(trajectory["heading"])
+    if synchronized is not None and not np.array_equal(trajectory["positions"][0], initial):
+        raise ValidationError("Connected SiGMA trajectory starts at a different UE position")
     angle = np.radians(_number(ris["params"], ["normalAngle", "normal_angle_deg"], 180, -360, 360))
     normal = np.array([np.cos(angle), np.sin(angle), 0.])
     tangent = np.array([-np.sin(angle), np.cos(angle), 0.])
     elements = _vertical_panel(side, wavelength / 2, tangent)
-    walls = []
-    wall_artifacts = []
-    for node in nodes:
-        if node["type"] != "wall":
-            continue
-        p = node["params"]
-        start = _xyz(node)
-        end = np.array([_number(p, ["endX", "x2"], start[0] + 2, -1e4, 1e4),
-                        _number(p, ["endY", "y2"], start[1], -1e4, 1e4)])
-        if np.linalg.norm(start[:2] - end) < 1e-8:
-            raise ValidationError("SiGMA wall must have nonzero length")
-        height = _number(p, ["height", "heightM"], 8, .01, 100.)
-        walls.append((start[:2], end, start[2], start[2] + height))
-        wall_artifacts.append({"name": node["name"], "start": _pose(start),
-                               "end": _pose(np.r_[end, start[2]]), "height_m": height})
+    walls, wall_artifacts = _wall_geometry(nodes)
     sensor_node = next((n for n in nodes if n["type"] == "lidar"), None)
     lidar = _xyz(sensor_node) if sensor_node else ris_xyz.copy()
     lidar_params = sensor_node["params"] if sensor_node else {}
@@ -260,7 +301,7 @@ def run_sigma_isac(data):
     representative = None
     for i in range(frames):
         time_s = i * dt
-        target = initial + time_s * velocity
+        target = np.asarray(trajectory["positions"][i], dtype=float)
         departure, d_ru = _unit(target - ris_xyz)
         direct_dir, d_direct = _unit(target - ap_xyz)
         los_ru = _clear(ris_xyz, target, walls) and departure @ normal > 0
@@ -296,21 +337,17 @@ def run_sigma_isac(data):
         algebraic = powers + abs(direct)**2 + 2*np.real(cascade*np.conj(direct))
         coherence_errors.append(float(np.max(np.abs(effective_powers - algebraic))) /
                                 max(float(effective_powers.max()), 1e-30))
-        lidar_visible = _clear(lidar, target, walls)
-        cloud = _point_cloud(lidar, target, heading, walls, lidar_range, lidar_noise,
-                             np.random.default_rng(np.random.SeedSequence([seed, i])), lidar_visible)
+        if synchronized is None:
+            cloud = _lidar_observation(i, target, heading, lidar, walls, lidar_range, lidar_noise, seed)
+            radar_record = _radar_observation(i, time_s, target, velocity, radar, walls,
+                                              radar_range, radar_wavelength)
+        else:
+            cloud = np.asarray(synchronized["clouds"][i], dtype=float).reshape(-1, 3)
+            radar_record = synchronized["radar"][i]
         ranking, estimate = _rank(cloud, ris_xyz, directions)
-        radar_direction, radar_distance = _unit(target - radar)
-        radar_visible = _clear(radar, target, walls) and radar_distance <= radar_range
-        radial_velocity = float(velocity @ radar_direction)
-        # Monostatic Doppler sign convention: positive means approaching.
-        radar_doppler = -2 * radial_velocity / radar_wavelength
         frame_id = f"frame-{i:03d}"
-        radar_record = {"site_id": "illustrative-local-site", "trajectory_id": 1,
-                        "frame_id": frame_id, "time_s": time_s, "detected": bool(radar_visible),
-                        "range_m": radar_distance if radar_visible else None,
-                        "radial_velocity_m_s": radial_velocity if radar_visible else None,
-                        "doppler_Hz": float(radar_doppler) if radar_visible else None}
+        if radar_record["frame_id"] != frame_id or radar_record["time_s"] != time_s:
+            raise ValidationError("SiGMA radar and LiDAR frame alignment mismatch")
         gains = {}
         for k in ng_samples:
             if best is not None:
@@ -438,9 +475,15 @@ def run_sigma_isac(data):
         "Upstream RIS config specifies 60 GHz, 0.8 reflection amplitude and half-wave pitch; 28 GHz refers to its Town03 deployment, not this RIS case. Local dimensions, FOV, phase bits, heights, velocity and sensor kinematics are assumptions. Upstream RIS camera case disables radar; our LiDAR/radar are separate illustrative synchronized modalities, not source measurements.",
     ]
     diagonal = math.sqrt(2) * (side - 1) * wavelength / 2
-    if min(d_sr, *[np.linalg.norm(initial + i*dt*velocity-ris_xyz) for i in range(frames)]) < 2*diagonal**2/wavelength:
+    if min(d_sr, *[np.linalg.norm(np.asarray(target)-ris_xyz) for target in trajectory["positions"]]) < 2*diagonal**2/wavelength:
         warnings.append("One or more RIS hops are inside the conservative Fraunhofer distance; far-field gains are illustrative.")
     return _json_safe({"action": "sigma-isac", "result": result, "rows": rows, "trace": trace,
                        "point_cloud": cloud_preview, "radar": samples, "phases": phases,
                        "artifacts": artifacts, "selection": names,
                        "source": dict(_SOURCE), "warnings": warnings})
+
+
+
+def run_sigma_isac(data):
+    """Legacy entrypoint, using the same channel and observation kernels."""
+    return _evaluate_sigma_isac(data)

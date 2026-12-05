@@ -199,15 +199,21 @@ def _sources():
 def run_deepsense(data):
     """Evaluate one local JSON data attachment; missing data remains missing."""
     dataset = data.get("dataset")
+    return evaluate_deepsense(_read_dataset(dataset) if dataset is not None else None,
+                              angles_supplied=bool(dataset is not None and dataset.get("angles_rad") is not None))
+
+
+def evaluate_deepsense(prepared, *, angles_supplied=False):
+    """Evaluate validated LiDAR/beam-power partitions supplied by the data component."""
     result = {**_published(), "dataset_ready": False, "evaluated": False,
               "real_data_verified": False, "dataset_status": "missing", "data_status": "missing"}
     warnings = ["Independent single-frame kNN baseline; not a reproduction of the published sequence neural network.",
                 "Scenario 8 is vehicle-to-infrastructure at mmWave, not human detection or RIS beamforming."]
-    if dataset is None:
+    if prepared is None:
         return {"action": "deepsense", "result": result, "rows": [], "warnings": warnings + [
             "No real dataset attached. Download original Scenario 8 data under its terms, convert locally and import the JSON. No simulated or paper score is presented as a measured result."],
                 "artifacts": {"sources": _sources(), "schema": SCHEMA}}
-    parts, digest, fmt, unit, kind, source = _read_dataset(dataset)
+    parts, digest, fmt, unit, kind, source = prepared
     features = {s: np.array([_features(r, fmt) for r in rs]) for s, rs in parts.items()}
     labels = {s: np.array([np.argmax(r["power"]) for r in rs]) for s, rs in parts.items()}
     mean = features["train"].mean(axis=0)
@@ -281,7 +287,7 @@ def run_deepsense(data):
                  "Beam ID ties resolve to the lowest 0-based codebook index. Top-5 probe ratio is an extra five-measurement strategy, not a single-shot prediction.",
                  "Scores depend on selected groups and source preprocessing. No statistical generalization or causal localization is established."]
     first = parts["test"][0]
-    if fmt == "scr216" and dataset.get("angles_rad") is None:
+    if fmt == "scr216" and not angles_supplied:
         warnings.append("SCR216 preview uses approximate -90°..90° angles; the model uses ordered observed range values, not these display angles.")
     points = [{"x": float(d * math.cos(a)), "y": float(d * math.sin(a)), "z": 0.0,
                "label": "LiDAR return"} for a, d in zip(first["angle"], first["distance"]) if d > 0]

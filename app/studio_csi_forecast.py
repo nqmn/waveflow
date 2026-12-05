@@ -6,12 +6,14 @@ action space as the other policies. This is an idealized native-SimRIS-LOS
 temporal experiment; it neither actuates hardware nor reconstructs a paper.
 """
 from copy import deepcopy
+from hashlib import sha256
 from itertools import product
 import math
 
 import numpy as np
 
 from app.validators import ValidationError
+from app.studio_predictor import _canonical
 
 
 def _require(condition, message):
@@ -169,9 +171,7 @@ def run_csi_forecast(data, run_project):
              "CSI reference requires the CSI Time Series Dataset Generator")
     features = provenance["suggested_features"]
     targets = provenance["suggested_targets"]
-    channels = provenance["channels"]
     params = provenance["parameters"]
-    history, horizon = int(params["history"]), int(params["horizon"])
     predictors = [node for node in project["nodes"] if node.get("type") == "ml-predictor"]
     _require(len(predictors) == 1, "CSI reference needs exactly one ML Predictor")
     predictor = predictors[0].setdefault("params", {})
@@ -179,8 +179,51 @@ def run_csi_forecast(data, run_project):
                      targets=",".join(targets), groupColumn="trajectory_id")
     project["dataset"] = dataset
     learned = run_project({**project, "action": "ml-train"})
+    baseline = None
+    if params.get("sensorMode") == "lidar":
+        # The legacy route creates the same comparator that the graph exposes
+        # as a separate wired predictor. Neither path alters its holdout.
+        predictor["features"] = ",".join(f for f in features if not f.startswith("lidar_"))
+        baseline = run_project({**project, "action": "ml-train"})
+    return score_csi_forecast(dataset, learned, baseline=baseline,
+                              raw_dataset=generated.get("raw_dataset"),
+                              generated_warnings=generated.get("warnings", []))
+
+
+def _prediction_split(dataset, learned):
+    """Bind held-out predictions to the exact received dataset, not just row count."""
+    _require(learned.get("action") == "ml-train" and learned.get("result", {}).get("training_performed"),
+             "CSI policy evaluation requires held-out training, not arbitrary frozen-model inference")
+    split = learned.get("artifacts", {}).get("split")
+    _require(isinstance(split, dict) and split.get("dataset_sha256") == sha256(_canonical(dataset)).hexdigest(),
+             "CSI policy predictions must belong to the exact wired dataset")
+    return split
+
+
+def score_csi_forecast(dataset, learned, *, baseline=None, raw_dataset=None, generated_warnings=None):
+    """Evaluate supplied held-out CSI predictions and known policy action space.
+
+    This kernel does not generate data, select a model, or train. It is shared
+    by the compatibility research route and the wired policy component.
+    """
+    _require(isinstance(dataset, dict), "CSI policy evaluation requires a prepared CSI dataset")
+    provenance = dataset.get("provenance", {})
+    _require(provenance.get("mode") == "csi-time-series" and provenance.get("native_engine") == "simris-los",
+             "CSI policy evaluation requires native synthetic CSI provenance and RF budget")
+    targets = provenance["suggested_targets"]
+    channels = provenance["channels"]
+    params = provenance["parameters"]
+    history, horizon = int(params["history"]), int(params["horizon"])
+    split = _prediction_split(dataset, learned)
     result = dict(learned["result"])
-    split = learned["artifacts"]["split"]
+    prediction_targets = result.get("targets", [])
+    _require(len(prediction_targets) == len(targets) and set(prediction_targets) == set(targets),
+             "CSI policy requires complete future real/imaginary targets for every wired channel")
+    lidar_assisted = params.get("sensorMode") == "lidar"
+    full_features = result.get("features", [])
+    lidar_columns = {"lidar_x_m", "lidar_y_m"}
+    _require(lidar_assisted == lidar_columns.issubset(full_features),
+             "CSI policy's LiDAR mode and connected predictor features must agree")
     separated, group_overlap = _split_evidence(dataset, split, history)
     _require(separated, "CSI reference holdout overlaps training frames")
     learned_rows = sorted(learned["rows"], key=lambda r: r["row_index"])
@@ -191,7 +234,7 @@ def run_csi_forecast(data, run_project):
     # generated, held-out dataset and use them independently for all policies.
     actual = _complex_values(future, dataset["columns"], "future", channels)
     stale = _complex_values(future, dataset["columns"], "lag0", channels)
-    predicted = _complex_values([r["prediction"] for r in learned_rows], targets, "future", channels)
+    predicted = _complex_values([r["prediction"] for r in learned_rows], prediction_targets, "future", channels)
     nmse = _nmse(actual, predicted)
     persistence_nmse = _nmse(actual, stale)
     metric_parity = math.isclose(nmse, result.get("nmse", -1), rel_tol=1e-10, abs_tol=1e-12) and math.isclose(
@@ -209,7 +252,7 @@ def run_csi_forecast(data, run_project):
                   persistence_nmse=persistence_nmse,
                   persistence_nmse_db=10 * math.log10(persistence_nmse) if persistence_nmse > 0 else None,
                   csi_scale=float(provenance["csi_scale"]),
-                  lidar_assisted=params.get("sensorMode") == "lidar",
+                  lidar_assisted=lidar_assisted,
                   direct_path_included=bool(params.get("includeDirect", False)),
                   dataset_fingerprint=provenance["fingerprint"])
     trace = []
@@ -235,9 +278,9 @@ def run_csi_forecast(data, run_project):
         })
     artifacts = {**learned["artifacts"], "dataset": dataset, "policy": policy_artifact,
                  "predictions": learned_rows}
-    if "raw_dataset" in generated:
-        artifacts["raw_dataset"] = generated["raw_dataset"]
-    warnings = list(dict.fromkeys(generated.get("warnings", []) + learned.get("warnings", []) + [
+    if raw_dataset is not None:
+        artifacts["raw_dataset"] = raw_dataset
+    warnings = list(dict.fromkeys((generated_warnings or []) + learned.get("warnings", []) + [
         "CSI quantities in the table are amplitude-scaled; NMSE is scale invariant. The trace displays the first channel only and pooled errors include all channels.",
         "SNR and Shannon spectral efficiency evaluate selected decisions on held-out true future CSI; they are simulated link-budget estimates, not hardware throughput.",
         "Perfect CSI is an exhaustive oracle within the same configured policy/codebook only, not a continuous per-element or coherent multi-RIS oracle.",
@@ -246,16 +289,24 @@ def run_csi_forecast(data, run_project):
     if params["profile"] == "effective" and len(channels) == 1:
         warnings.append("Fixed-phase single-link forecast has no control choice: all policies have identical true future SNR/rate.")
     if result["lidar_assisted"]:
-        # Same raw trajectory IDs, same split seed, same predictor family;
-        # remove position measurements only for an actual CSI-only ablation.
-        predictor["features"] = ",".join(f for f in features if not f.startswith("lidar_"))
-        baseline = run_project({**project, "action": "ml-train"})
-        same = (split["train_indices"] == baseline["artifacts"]["split"]["train_indices"] and
-                split["test_indices"] == baseline["artifacts"]["split"]["test_indices"])
+        _require(isinstance(baseline, dict),
+                 "LiDAR CSI policy requires a separate CSI-only comparator")
+        baseline_split = _prediction_split(dataset, baseline)
+        baseline_result = baseline["result"]
+        _require(baseline_result.get("features") == [f for f in full_features if not f.startswith("lidar_")] and
+                 baseline_result.get("targets") == prediction_targets and
+                 baseline_result.get("algorithm") == result.get("algorithm") and
+                 baseline["artifacts"]["model"]["preprocessing"]["method"] ==
+                 learned["artifacts"]["model"]["preprocessing"]["method"],
+                 "CSI-only ablation must remove only LiDAR features and retain targets, estimator and preprocessing")
+        same = (split["train_indices"] == baseline_split["train_indices"] and
+                split["test_indices"] == baseline_split["test_indices"])
         _require(same, "CSI-only ablation must reuse the exact same holdout")
         result.update(csi_only_nmse=baseline["result"]["nmse"],
                       lidar_ablation_same_split=bool(same))
         artifacts["csi_only_ablation"] = {"result": baseline["result"], **baseline["artifacts"]}
         warnings.append("LiDAR ablation uses a synthetic associated target centroid, not human detection or calibrated sensor evidence; an improvement is not enforced.")
+    else:
+        _require(baseline is None, "CSI-only policy does not require a LiDAR ablation comparator")
     return {"action": "csi-forecast", "result": result, "trace": trace,
             "artifacts": artifacts, "warnings": warnings}

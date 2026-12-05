@@ -254,8 +254,8 @@ def test_predict_mode_requires_frozen_artifact_and_dataset_validation():
 
 
 def test_csi_generator_selects_explicit_lidar_in_multi_sensor_canvas():
-    from app.studio_templates import get_template
-    p = deepcopy(get_template("21-csi-lidar")["project"])
+    from app.studio_templates import get_legacy_template
+    p = deepcopy(get_legacy_template("21-csi-lidar")["project"])
     original_lidar = next(n for n in p["nodes"] if n["type"] == "lidar")
     additional_lidar = {**deepcopy(original_lidar), "id": "Lidar2", "name": "Lidar2"}
     gen = next(n for n in p["nodes"] if n["type"] == "dataset-generator")

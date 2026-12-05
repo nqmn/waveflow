@@ -250,7 +250,8 @@ def _permutation_errors(x, p, W, v):
     return float(np.max(np.abs(permW - W[:, :, perm]))), float(np.max(np.abs(permv - v)))
 
 
-def run_nazar_gnn(data):
+def evaluate_nazar_gnn(data):
+    """Train/evaluate the channel-aware GNN on an explicit scene project."""
     from app.studio import _number, _project, _select
 
     nodes, _, settings, selection = _project(data)
@@ -385,3 +386,7 @@ def run_nazar_gnn(data):
             "The paper's Table 2 sweep gains are context, not directly comparable to this one setting. No LMMSE/no-RIS baseline or published curve reproduction.",
         ],
     }
+
+
+def run_nazar_gnn(data):
+    return evaluate_nazar_gnn(data)

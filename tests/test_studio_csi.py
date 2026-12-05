@@ -595,7 +595,9 @@ def test_lidar_scan_period_uses_only_latest_observation(client):
 
 def test_group_phase_reference_matches_independent_exhaustive_oracle(client):
     template = client.get(TEMPLATES + "/22-csi-predictive-beam").get_json()["template"]
-    run = _post(client, template["project"], "csi-forecast")
+    graph = _post(client, template["project"], "graph-run")
+    from app.studio_template_migration import reference_result
+    run = reference_result(graph, "csi-forecast", template["result_node_id"])
     artifacts = run["artifacts"]
     dataset = artifacts["dataset"]
     m = dataset["provenance"]

@@ -66,6 +66,14 @@ def test_reference_baseline(client, id):
     assert r["modified"] is False
     assert r["reference_fingerprint"] == r["project_fingerprint"]
     assert r["run"]["action"] == t["action"]
+    assert t["graph_migrated"]
+    graph = r["graph_run"]
+    assert graph["action"] == "graph-run"
+    assert graph["result"]["executed_nodes"] == len(t["project"]["nodes"])
+    assert graph["result"]["edges"] == len(t["project"]["edges"])
+    result_node = next(n for n in graph["graph"]["nodes"] if n["id"] == t["result_node_id"])
+    assert result_node["outputs"]["sensor-out"]["kind"] == "research-result"
+    assert result_node["outputs"]["sensor-out"]["value"] == r["run"]
     failed = {c["path"].removeprefix("result.") for c in r["checks"] if not c["passed"]}
     if id in ("14-deepsense-lidar", "17-jrdb-human"):
         assert r["status"] == "data_required"

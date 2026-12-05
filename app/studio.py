@@ -24,9 +24,7 @@ bp = Blueprint("studio_api", __name__, url_prefix="/studio/api")
 _EXECUTION_LOCK = RLock()
 _SERVICE = ScenarioExecutionService()
 _RF_TYPES = {"rf-source", "amp", "filter", "attenuator", "rf-receiver"}
-_NODE_TYPES = _RF_TYPES | {"ap", "ris", "ue", "wall", "human", "lidar", "camera", "radar",
-                           "features", "ml", "controller", "data-input", "dataset-generator", "ml-predictor", "prediction-output",
-                           "beam-sweep", "codebook", "phase-controller", "rf-metrics", "waveform-analysis", "path-selection"}
+
 _SWEEP_ALGORITHMS = {"linear", "coarse-fine", "hierarchical", "de"}
 _CLI_HELP = """WaveFlow Studio CLI — commands operate on the current project snapshot.
 help                          Show supported commands
@@ -148,6 +146,8 @@ def _project(data):
         raise ValidationError("nodes must be a list with no more than 128 entries")
     if not isinstance(edges, list) or len(edges) > 256:
         raise ValidationError("edges must be a list with no more than 256 entries")
+    from app.studio_graph import component_types
+    node_types = component_types()
     parsed = []
     ids, names = set(), set()
     for n in nodes:
@@ -161,7 +161,7 @@ def _project(data):
         ids.add(ident)
         names.add(name)
         kind = node.get("type")
-        if not isinstance(kind, str) or kind not in _NODE_TYPES:
+        if not isinstance(kind, str) or kind not in node_types:
             raise ValidationError(f"Unsupported node type: {kind}")
         params = _mapping(node.get("params", {}), f"Parameters for {name}")
         pos = tuple(_number(node, key, 0, -1e4, 1e4) for key in ("x", "y", "z"))

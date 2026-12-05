@@ -362,6 +362,19 @@ def run_jrdb_human(data):
     if dataset is None:
         return _missing()
     frames, partitions = _parse_dataset(dataset)
+    return evaluate_jrdb_human(data, frames, partitions, _dataset_metadata(dataset))
+
+
+def _dataset_metadata(dataset):
+    return {"source_kind": dataset.get("source_kind", "jrdb"),
+            "source_url": dataset["source_url"],
+            "input_sha256": sha256(json.dumps(dataset, sort_keys=True, separators=(",", ":")).encode()).hexdigest()}
+
+
+def evaluate_jrdb_human(data, frames, partitions, metadata):
+    """Evaluate connected validated observations and wired fixed-panel geometry."""
+    if frames is None:
+        return _missing()
     rf = _setup_rf(data)
     training, labels, train_evidence = [], [], []
     for frame in frames:
@@ -438,8 +451,8 @@ def run_jrdb_human(data):
     recall = tp / (tp + fn) if tp + fn else None
     f1 = 2 * tp / (2 * tp + fp + fn) if 2 * tp + fp + fn else None
     result = {
-        "dataset_required": True, "dataset_ready": dataset.get("source_kind", "jrdb") == "jrdb",
-        "data_status": "ready" if dataset.get("source_kind", "jrdb") == "jrdb" else "analytical-fixture",
+        "dataset_required": True, "dataset_ready": metadata["source_kind"] == "jrdb",
+        "data_status": "ready" if metadata["source_kind"] == "jrdb" else "analytical-fixture",
         "evaluated": True, "source_provenance_verified": False,
         "train_sequence_count": len(partitions["train"]), "test_sequence_count": len(partitions["test"]),
         "sequence_overlap_count": 0, "train_frame_count": sum(f["role"] == "train" for f in frames),
@@ -465,9 +478,9 @@ def run_jrdb_human(data):
     output = {
         "action": "jrdb-human", "result": result, "rows": rows, "trace": trace,
         "point_cloud": cloud, "warnings": WARNINGS[:],
-        "artifacts": {"schema": SCHEMA, "source_kind": dataset.get("source_kind", "jrdb"), "source_url": dataset["source_url"],
+        "artifacts": {"schema": SCHEMA, "source_kind": metadata["source_kind"], "source_url": metadata["source_url"],
                       "declared_license": LICENSE,
-                      "input_sha256": sha256(json.dumps(dataset, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
+                      "input_sha256": metadata["input_sha256"],
                       "sequence_split": {k: sorted(v) for k, v in partitions.items()},
                       "frame_observation_hashes": [{"sequence": f["sequence"], "frame_id": f["frame_id"],
                                                    "sha256_sorted_xyz_f64": f["digest"]} for f in frames],
@@ -476,7 +489,7 @@ def run_jrdb_human(data):
                                          "coefficients": coef.tolist(), "threshold": .5,
                                          "training_candidates": train_evidence}},
     }
-    if dataset.get("source_kind") == "analytical-fixture":
+    if metadata["source_kind"] == "analytical-fixture":
         output["warnings"].append("Analytical fixture only (invented coordinates): exercises detector/steering code, not real JRDB evidence. Dataset readiness is false.")
     if phase:
         output["phases"] = phase

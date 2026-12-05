@@ -412,6 +412,11 @@ def _row(metric, target, actual, tolerance, unit, basis):
 
 def run_zakeri_kd(data):
     """Evaluate teacher, supervised/KD controls and both DF-KD loss variants."""
+    return evaluate_zakeri_kd(data)
+
+
+def evaluate_zakeri_kd(data, *, prepared=None):
+    """Train/evaluate on preprocessed chronological windows when supplied."""
     if not isinstance(data, dict) or not isinstance(data.get("settings", {}), dict):
         raise ValidationError("Project and settings must be objects")
     settings = data.get("settings", {})
@@ -421,7 +426,11 @@ def run_zakeri_kd(data):
     n = _integer(settings, "zakeriSyntheticSamples", 512, 128, 2048)
     # Small dense products run faster on one BLAS thread; limit is restored on exit.
     with (threadpool_limits(limits=1, user_api="blas") if threadpool_limits else nullcontext()):
-        dataset, provenance = _import(data["dataset"]) if data.get("dataset") is not None else _synthetic(seed)
+        dataset, provenance = (prepared if prepared is not None else
+                               _import(data["dataset"]) if data.get("dataset") is not None else _synthetic(seed))
+        # The following training loop removes its local training partition;
+        # never mutate an upstream graph artifact or a caller-owned dataset.
+        dataset = dict(dataset)
         sizes = {s: len(z[0]) for s, z in dataset.items()}
         group_sets = {s: set(z[2]) for s, z in dataset.items()}
         overlap = sum(len(group_sets[a] & group_sets[b]) for a,b in (("train","test"),("train","validation"),("validation","test")))

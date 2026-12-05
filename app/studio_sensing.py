@@ -451,25 +451,13 @@ def _beam_predict(model, detection, ris_position, angles):
     return _snap(math.degrees(math.atan2(direction[1], direction[0])), angles)
 
 
-def run_sensing(action, data, run_project):
-    """Run one bounded synthetic LiDAR, tracking, or learned-beam experiment.
+def _study_configuration(sensor, human, settings):
+    """Shared configuration for synthetic LiDAR experiment sources."""
+    from app.studio import _number, _options
 
-    The calling Studio adapter provides input validation and native RF callback.
-    It can also be used directly (the project's topology is revalidated here).
-    """
-    from app.studio import _project, _select, _number, _options
-
-    if action not in {"lidar", "tracking", "ml-beam"}:
-        raise ValidationError("Unsupported sensing action")
-    nodes, _edges, settings, selection = _project(data)
     options = _options(settings)
     seed = options["seed"]
-    roles = {}
-    for kind in ("ap", "ris", "ue", "lidar", "human"):
-        name = _select(nodes, selection, kind)
-        roles[kind] = next(n for n in nodes if n["name"] == name)
-    sensor, human, ris, ue = (roles[k] for k in ("lidar", "human", "ris", "ue"))
-    sensor_pos, human_pos, ris_pos = map(_position, (sensor, human, ris))
+    sensor_pos, human_pos = map(_position, (sensor, human))
     # Ground plane is a known sensor/environment calibration, not a coordinate
     # inferred from (or copied from) the hidden human target.
     ground_z = _number(sensor["params"], "groundZ", 0.0, -100.0, 100.0)
@@ -482,6 +470,26 @@ def run_sensing(action, data, run_project):
     frames = _number(settings, "frames", 12, 2, 32, integer=True)
     interval = _number(settings, "frameInterval", .25, .1, 2.0)
     codebook_step = _number(settings, "codebookStep", 10.0, 5.0, 45.0)
+    return {"sensor_pos": sensor_pos, "human_pos": human_pos,
+            "ground_z": ground_z, "max_range": max_range, "noise": noise,
+            "height": height, "receiver_height": receiver_height,
+            "velocity_x": velocity_x, "velocity_y": velocity_y,
+            "frames": frames, "interval": interval, "codebook_step": codebook_step,
+            "seed": seed}
+
+
+def _study_first_cloud(config):
+    """Generate one unlabelled canvas observation with the legacy RNG stream."""
+    points, _truth = _scene(config["sensor_pos"], config["human_pos"], config["ground_z"],
+                            config["height"], config["max_range"], config["noise"],
+                            _rng(config["seed"], 505))
+    return points
+
+
+def _study_detector(config, points):
+    """Fit, calibrate, test and apply the detector using disjoint RNG streams."""
+    sensor_pos, ground_z, max_range, noise, seed = (
+        config[k] for k in ("sensor_pos", "ground_z", "max_range", "noise", "seed"))
     detector, artifact = _train_detector(sensor_pos, ground_z, max_range, noise, seed)
     detection_metrics, detector_rows, detector_test = _test_detector(
         detector, sensor_pos, ground_z, max_range, noise, seed)
@@ -493,15 +501,39 @@ def run_sensing(action, data, run_project):
         "ground_rejection_height_m": .13, "match_radius_m": _MATCH_RADIUS_M,
         "benchmark_human_height_range_m": [1.38, 1.92],
     }
-    artifacts = {"detector": artifact}
+    return {"detector": detector, "artifact": artifact, "detection_metrics": detection_metrics,
+            "detector_rows": detector_rows, "detection": _detect(points, detector, ground_z)}
+
+
+def _evaluate_sensing(action, data, run_project, roles, config, points, trained, *, wired=False):
+    """Evaluate only the connected detector and radio route; no hidden retraining."""
+    from app.studio import _options
+
+    if action not in {"lidar", "tracking", "ml-beam"}:
+        raise ValidationError("Unsupported sensing action")
+    nodes, settings = data["nodes"], data["settings"]
+    options = _options(settings)
+    sensor, human, ris, ue = (roles[k] for k in ("lidar", "human", "ris", "ue"))
+    ris_pos = _position(ris)
+    sensor_pos, human_pos, ground_z, max_range, noise, height, receiver_height = (
+        config[k] for k in ("sensor_pos", "human_pos", "ground_z", "max_range", "noise",
+                            "height", "receiver_height"))
+    velocity_x, velocity_y, frames, interval, codebook_step, seed = (
+        config[k] for k in ("velocity_x", "velocity_y", "frames", "interval", "codebook_step", "seed"))
+    detector, artifact, detection_metrics, detector_rows, detection = (
+        trained[k] for k in ("detector", "artifact", "detection_metrics", "detector_rows", "detection"))
+    # Keep upstream model evidence immutable: evaluation attaches beam-model data.
+    artifacts = {"detector": deepcopy(artifact)}
     warnings = [
         "Synthetic idealized point clouds (no physical rays, occlusion or real scan dataset); "
         "detection metrics are on disjoint generated train/calibration/test scenes only.",
         "The human represents a receiver carried at fixed height. Beam control uses observed "
         "points; native WaveFlow RF evaluation knows the true receiver geometry and estimates "
         "SNR, not measured receiver samples. Native phase preview is computed at estimated position.",
-        "The experimental sensor/controller path does not consume arbitrary graph edges; "
-        "it uses selected AP/RIS/UE and human/LiDAR nodes.",
+        ("The detector and radio route are consumed from connected component artifacts; "
+         "temporal/held-out RF evaluation is a bounded batch." if wired else
+         "The experimental sensor/controller path does not consume arbitrary graph edges; "
+         "it uses selected AP/RIS/UE and human/LiDAR nodes."),
     ]
     if options["channel_model"] == "simris":
         warnings.append("Explicit beam commands use the native SimRIS-to-LightRIS fallback.")
@@ -513,9 +545,6 @@ def run_sensing(action, data, run_project):
     project = {**data, "nodes": nodes, "settings": settings,
                "selection": {k: roles[k]["name"] for k in ("ap", "ris", "ue")}}
     chosen = {k: roles[k]["name"] for k in roles}
-    # Always show the user's specified scene, not an unrelated benchmark frame.
-    points, _truth = _scene(sensor_pos, human_pos, ground_z, height, max_range, noise, _rng(seed, 505))
-    detection = _detect(points, detector, ground_z)
     result = {
         "action": action, "warnings": warnings, "selection": chosen,
         "point_cloud": _point_payload(points, detection), "artifacts": artifacts,
@@ -695,3 +724,22 @@ def run_sensing(action, data, run_project):
                     "normal using true receiver geometry. Per-case applied angles and clipping counts are exported. "
                     "This is a shared-model software benchmark, not fixed-panel physical beam calibration.")
     return {**result, "result": summary, "rows": rows, "trace": [r for r in rows if "y" in r]}
+
+
+
+def run_sensing(action, data, run_project):
+    """Run one bounded synthetic LiDAR, tracking, or learned-beam experiment."""
+    from app.studio import _project, _select
+
+    if action not in {"lidar", "tracking", "ml-beam"}:
+        raise ValidationError("Unsupported sensing action")
+    nodes, _edges, settings, selection = _project(data)
+    roles = {}
+    for kind in ("ap", "ris", "ue", "lidar", "human"):
+        name = _select(nodes, selection, kind)
+        roles[kind] = next(n for n in nodes if n["name"] == name)
+    config = _study_configuration(roles["lidar"], roles["human"], settings)
+    points = _study_first_cloud(config)
+    trained = _study_detector(config, points)
+    return _evaluate_sensing(action, {**data, "nodes": nodes, "settings": settings},
+                             run_project, roles, config, points, trained)
