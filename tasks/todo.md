@@ -3078,3 +3078,26 @@ Change budget: additive components/adapters, narrow dispatch and predictor split
 - Five seeded experiments report held-out complex NMSE versus persistence; no training/test frame overlap. LiDAR and CSI-only held-out performance is nearly tied. Predictive phase has only a small actual spectral-efficiency benefit under the strong direct path in this fixture. The oracle uses the identical finite codebook, not a different action space.
 - 23 current screenshots (7 CSI workflows, 15 CSI reference views and updated catalog) and simple usage/limits documented. Raw data exports separately; windowed data/model persist in the project. No measured CSI, exact paper replication, live detector, coherent multi-RIS, or deep sequence architectures in this stage.
 - Publication restricted to the existing feature branch; main, merges, releases and tags are out of scope.
+
+## Task: One-click Ubuntu Server /waveflow deployment
+Mode: Standard
+Risk: High (deployment automation; no actual production host changed)
+Confidence: Guarded (local verification complete; Ubuntu server acceptance remains)
+Operational risk: Contained / Partial
+Affected: Apache path-specific config, dedicated systemd unit/account, Studio/Classic URL generation, deployment docs and tests.
+Consumers: Existing local web/CLI and the new prefixed deployment. No RF model changes.
+Rollback plan: Installer removes only its own newly-created Apache and service configuration on failure; keeps source, credentials and state. `a2disconf waveflow` and `systemctl disable --now waveflow` detach an installation without deleting data. Revert the feature-branch commit for source rollback.
+[A: The intended hostname is jtmk.puo.edu.my, the URL path is /waveflow, Ubuntu 22.04/24.04 with an existing Apache HTTPS vhost, port 5056 free. The installer checks conflicts and permits an explicit alternative port/host. Apache/TLS/DNS and real JTMK access cannot be validated from the unprivileged development environment.]
+
+### Steps
+- [x] Inspect Studio/Classic path handling and Ubuntu install metadata.
+- [x] Add trusted prefix configuration and rebuild the production frontend.
+- [x] Implement isolated, rerunnable installer, password gate, rollback, docs and tests.
+- [x] Verify deployment plan, dependencies, physics, real Waitress health, mounted browser and relevant backend tests.
+- [x] Full regression complete; prepare the verified commit on `feat/studio-guided-wizard` (no main/release changes).
+
+### Review
+- `pip check` and native physics suite passed. Installer's real Waitress health check verified HTML, both bundled initial assets and 22 reference entries. `systemd-analyze verify` accepted the rendered unit with a local executable substituted.
+- Full regression: 923 passed, 1 skipped, 2 warnings. 34 focused pytest cases passed (20 new, 14 existing), plus five live Chromium checks including the prefixed simulation API, reference API, lazy 3D chunk and Classic API. No page errors or same-origin requests escaping the mount.
+- Actual root apt/systemd/Apache deployment, external DNS/TLS and authenticated access need to be verified on the target server. Basic Auth is not tenant isolation; no anonymous-public deployment implied. PyTorch/CV/MATLAB remain optional.
+- The old standalone Studio smoke harness predates the New Project wizard and stalls where its legacy New sequence leaves the modal open; the new mounted browser test passes. Unrelated harness not changed.

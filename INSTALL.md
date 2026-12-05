@@ -1,5 +1,95 @@
 # Waveflow Installation Guide
 
+## One-click Ubuntu Server installation (Apache)
+
+For Ubuntu 22.04 or 24.04 LTS with systemd, use the server installer from the
+current Studio feature branch. It installs the bundled Studio, CLI, RF engines,
+reference catalog, scikit-learn predictor and dataset/CSI workflows in a Python
+virtual environment; Node.js is not required.
+
+```bash
+# Download the installer; inspect or dry-run it before executing as root.
+curl -fsSL https://raw.githubusercontent.com/nqmn/waveflow/feat/studio-guided-wizard/setup.sh -o waveflow-setup.sh
+bash waveflow-setup.sh --dry-run
+sudo bash waveflow-setup.sh
+```
+
+If already in a checkout containing the installer, just run `sudo bash setup.sh`.
+On first installation enter a password for the default `waveflowadmin` account.
+The default public URL is **https://jtmk.puo.edu.my/waveflow/** (redirects to
+`/waveflow/studio/`); the Classic UI is at `/waveflow/classic/`.
+
+| Setting | Default |
+|---|---|
+| Repository branch | `feat/studio-guided-wizard` |
+| Read-only application and virtual environment | `/opt/waveflow`, `/opt/waveflow/.venv` |
+| Service/state user | `waveflow` (no interactive login) |
+| Persistent service state | `/var/lib/waveflow` |
+| systemd service | `waveflow.service` |
+| Internal bind | `127.0.0.1:5056` |
+| Apache configuration | `/etc/apache2/conf-available/waveflow.conf` |
+| Password file | `/etc/apache2/waveflow.htpasswd` |
+
+Apache strips the `/waveflow` prefix before proxying; the service sets
+`WAVEFLOW_URL_PREFIX=/waveflow` so the generated HTML, frontend assets and APIs
+remain inside that path. The installer enables only the necessary modules and
+its own path-specific configuration (inherited by Apache virtual hosts), checks
+potential route/port conflicts, validates the Apache configuration before
+reloading it, runs the built-in physics suite, and checks Studio assets and the
+reference API. It does not overwrite DocumentRoot, existing vhost files, or
+unmanaged configuration. The application process is not exposed on a LAN port.
+
+Existing DNS, HTTPS certificate and HTTPS-enabled vhost are prerequisites for
+remote HTTPS access; the installer does not replace or provision them. The
+Apache password gate restricts access but **does not make Studio a multi-tenant
+service**: the original Classic runtime/state is shared. Offer access only to
+trusted researchers or staff; do not use this as anonymous public hosting.
+
+Custom hostname/port or an explicit initial username:
+
+```bash
+sudo bash setup.sh --host jtmk.puo.edu.my --port 5056 --user waveflowadmin
+```
+
+If Apache receives HTTP only from a trusted HTTPS-terminating reverse proxy
+(e.g. a privately configured tunnel), use `--allow-http` explicitly. Basic Auth
+is not encrypted over raw HTTP; do not use that option on an untrusted network.
+The default profile contains the Studio scikit-learn ML predictor; native
+PyTorch/CV pipelines, MATLAB, GPU support and external measured datasets are
+optional, not silently installed.
+
+### Verification and operations
+
+```bash
+sudo systemctl status waveflow
+sudo journalctl -u waveflow -f
+sudo systemctl restart waveflow
+sudo apache2ctl configtest
+# Add/change an authorized Apache Basic Auth user (interactive password):
+sudo htpasswd -B /etc/apache2/waveflow.htpasswd waveflowadmin
+```
+
+Check the authenticated HTTPS URL in your browser, create a wizard project and
+run a reference experiment. The installer checks the local backend and the
+unauthenticated Apache route (401/403 or existing HTTPS redirect); it cannot
+prove that public DNS, certificate, or client authentication works from a
+remote network. Existing credentials, state and checked-out revision are
+preserved on rerun; this is not an unattended upgrade command. Review a new
+revision and back up `/var/lib/waveflow` before upgrading manually.
+
+To remove remote access without deleting projects or credentials:
+
+```bash
+sudo a2disconf waveflow
+sudo apache2ctl configtest && sudo systemctl reload apache2
+sudo systemctl disable --now waveflow
+```
+
+On a failed first installation, the script automatically removes only the
+Apache configuration and unit created during that run, retaining the checkout,
+passwords and state for diagnosis/retry. Ubuntu packages and enabled Apache
+modules are intentionally not removed, since other sites may use them.
+
 ## Requirements
 
 - Python 3.7 or later

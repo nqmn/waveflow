@@ -18,6 +18,8 @@ benchmarks, or dataset tools that are not intended for automated pytest runs.
 | File | Runner | Tests | Category | Notes |
 |---|---|---|---|---|
 | `test_smoke.py` | pytest | 36 | Import, CLI, entry points | Includes bare `waveflow ui` native-shell entry smoke, stateful modern-shell coverage for add/status, native no-arg `connect` parity, lifted legacy `connect` grammar coverage (positional beam angle, unified `--sweep`, shell-native execution), modern Rich diagnostic-panel coverage for native `ui connect`, native CLI engine-selection coverage for `ui connect` fallback metadata and `demo-connect --channel-model simris`, native Rich parity coverage for `ui list` preserving full topology and coordinate detail with Rich-styled legend/ASCII map, native Rich parity coverage for `ui status` preserving full node/distance/active-link detail, native Rich parity coverage for `ui links` preserving full active-link detail, and Rich panelized wrapper coverage for legacy-backed `env`, `signal`, and `stream`; plus legacy-command passthrough on the same in-memory network; Typer/Rich `ui` smoke for status/list/add/connect/save/load/links/clear/plot/env/ap/ris/ue/signal/stream; `ui add random` count/distance/no-UE parsing; live sweep rendering smoke; topology-backed terminal connect coverage; bundled topology sweep smoke; invalid-node failure handling; interactive-shell RIS-aware fallback coverage; DE result-printer compatibility; and legacy `run` passthrough coverage |
+| `test_web_url_prefix.py` | pytest | 9 | Mounted web routes | Local and prefixed Studio/Classic HTML, static assets and API paths, ignored spoofed forwarded prefix, malformed prefixes rejected |
+| `test_ubuntu_installer.py` | pytest | 11 | Installer | Bash syntax, nonprivileged dry-run plan, loopback service, Apache prefix/auth, port and argument validation |
 | `test_studio_api.py` | pytest | 14 | Studio API | Native engine parity and fallback, RNG isolation, walls, sweeps, path search, OFDM instruments, scikit-rf cascade, topology validation, safe CLI and legacy route preservation |
 | `test_studio_predictor.py` | pytest | 51 | Generic ML Predictor | Six algorithms / ten valid task combinations, numeric model parity, frozen inference incl unlabeled data, split isolation, train-only scaling, graph/endpoint checks and artifact limits |
 | `test_studio_predictor_api.py` | pytest | 5 | ML integration | Public API and CLI round-trip, explicit regression azimuth → native RF engine parity, invalid wires/row/classification rejection, payload cap |
@@ -97,6 +99,14 @@ Dataset generator browser smoke: `python tools/studio_dataset_smoke.py --screens
 Canvas dataset browser smoke: `python tools/studio_canvas_dataset_smoke.py --screenshots` exercises the real scene preset, recorded coordinates, candidate labels, generic ML training and frozen CSV/JSON replay, project round-trip, selected-RIS regression and a human trajectory. Explicit two-hop native LightRIS wall-loss parity and SimRIS omission are tested; no measured hardware or LiDAR detector validation is claimed.
 
 CSI browser smoke: `python tools/studio_csi_smoke.py --screenshots` exercises generated raw + causal windowed CSI, model training and frozen inference, raw CSV preparation in a standalone graph and direct window CSV reload. The five CSI reference experiments validate temporal/physical invariants and identical-action-space oracle bounds; full 3GPP spatial consistency, real RF pilot estimation, measured CSI and live LiDAR remain unvalidated.
+
+Ubuntu Server deployment: `test_ubuntu_installer.py` validates the generated
+systemd and Apache configuration and rejection of invalid inputs without root
+side effects. `test_web_url_prefix.py` simulates Apache prefix stripping and
+verifies mounted API, assets, Classic and Studio routes. `tools/studio_mount_smoke.py`
+is an optional browser test against a prefixed deployment. A full privileged
+installation against the actual Ubuntu/Apache/TLS host remains an operational
+verification step (not asserted by the unprivileged tests).
 
 Studio launch parity: `test_smoke.py::test_studio_web_alias_keeps_legacy_launcher` verifies both launch aliases use the same host and port without starting the server.
 

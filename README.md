@@ -25,6 +25,18 @@ pip install -e .
 waveflow
 ```
 
+### One-click Ubuntu Server deployment
+
+Install the Studio at `https://jtmk.puo.edu.my/waveflow/` behind an existing
+Apache HTTPS vhost, with a dedicated systemd service and password gate:
+
+```bash
+sudo bash setup.sh
+```
+
+See [Ubuntu Server installer and deployment guide](INSTALL.md#one-click-ubuntu-server-installation-apache)
+for downloading the script, dry-run, options, and safe operation.
+
 ### WaveFlow Studio (experimental CAD workspace)
 
 ```bash

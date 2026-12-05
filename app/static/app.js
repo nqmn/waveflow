@@ -2,6 +2,12 @@
  * RISNet Web Interface Logic
  */
 
+// Flask supplies the fixed WSGI mount so API calls never escape the proxy path.
+const urlPrefix = document.querySelector('meta[name="waveflow-url-prefix"]')?.content || '';
+function apiFetch(path, options) {
+    return fetch(urlPrefix + path, options);
+}
+
 // Global State
 let state = {
     nodes: [],
@@ -47,7 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function fetchNodes() {
     try {
-        const res = await fetch('/api/nodes');
+        const res = await apiFetch('/api/nodes');
         const data = await res.json();
         state.nodes = data.nodes || [];
         renderNetwork();
@@ -59,7 +65,7 @@ async function fetchNodes() {
 
 async function fetchConfig() {
     try {
-        const res = await fetch('/api/config');
+        const res = await apiFetch('/api/config');
         const data = await res.json();
         state.config = data;
 
@@ -92,7 +98,7 @@ async function addNode(type, x, y, name = null) {
     }
 
     try {
-        const res = await fetch('/api/add', {
+        const res = await apiFetch('/api/add', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -111,7 +117,7 @@ async function addNode(type, x, y, name = null) {
 
 async function updateNodePosition(name, x, y) {
     try {
-        const res = await fetch('/api/update_position', {
+        const res = await apiFetch('/api/update_position', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -183,7 +189,7 @@ async function connect() {
     const url = `/api/connect?ap=${ap}&ue=${ue}` + (ris ? `&ris=${ris}` : '');
 
     try {
-        const res = await fetch(url);
+        const res = await apiFetch(url);
         const data = await res.json();
         if (data.error) {
             logResult('Error: ' + data.error);
@@ -208,7 +214,7 @@ async function findPaths() {
     }
 
     try {
-        const res = await fetch(`/api/find_paths?ap=${ap}&ue=${ue}&algorithm=${algo}`);
+        const res = await apiFetch(`/api/find_paths?ap=${ap}&ue=${ue}&algorithm=${algo}`);
         const data = await res.json();
 
         if (data.error) {
@@ -251,7 +257,7 @@ async function sweep() {
 
     try {
         logResult('Sweeping...');
-        const res = await fetch(`/api/sweep?ap=${ap}&ris=${ris}&ue=${ue}`);
+        const res = await apiFetch(`/api/sweep?ap=${ap}&ris=${ris}&ue=${ue}`);
         const data = await res.json();
         logResult(JSON.stringify(data, null, 2));
     } catch (e) {
@@ -263,7 +269,7 @@ async function addWall() {
     // Simple wall for now: (-2, -2) to (2, 2)
     // In future, could add UI for coords
     try {
-        await fetch('/api/walls/add', {
+        await apiFetch('/api/walls/add', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -281,7 +287,7 @@ async function addWall() {
 }
 
 async function clearWalls() {
-    await fetch('/api/walls/clear', { method: 'POST' });
+    await apiFetch('/api/walls/clear', { method: 'POST' });
     logResult('Cleared walls');
 }
 
@@ -290,7 +296,7 @@ async function loadPhases() {
     if (!risName) return;
 
     try {
-        const res = await fetch(`/api/ris/${risName}/phases`);
+        const res = await apiFetch(`/api/ris/${risName}/phases`);
         const data = await res.json();
 
         if (data.error) {

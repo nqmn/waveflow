@@ -5,6 +5,7 @@ import {Activity,ArrowDownToLine,ArrowUpFromLine,Box,ChevronDown,ChevronRight,Ci
 import '@xyflow/react/dist/style.css';
 import './style.css';
 import {ProjectWizard} from './ProjectWizard';
+import {appUrl,classicUrl} from './urls';
 import {CATALOG,COLORS,catalog,createComponent,makeLink,parseProject,preset,validConnection,isMLDataset,isMLAction,parseMLCSV,parseMLDataset,parsePredictorArtifact,ML_ALGORITHMS,DATASET_MODES,datasetSourceLabel,suggestedDatasetConfig,rawCSIColumns,csiDatasetColumns,type MLDataset,type Component,type Domain,type Kind,type Link,type Project,type Settings} from './model';
 const Scene3D=React.lazy(()=>import('./Scene3D'));
 import {Plot,PhaseGrid,DataTable,asPoints,fmt} from './Charts';
@@ -184,7 +185,7 @@ function Workspace(){
  if(!isMLAction(requested))delete payload.predictor_model;
  if(isMLAction(requested)&&requested==='ml-train')delete payload.predictor_model;
  if(!cmd)setTerminal(t=>[...t,`waveflow> ${a}  # GUI · ${project.settings.engine}`]);
- try{const resp=await fetch('/studio/api/'+(cmd?'cli':'run'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const body=await resp.json();if(!resp.ok||body.error)throw Error(body.error||`HTTP ${resp.status}`);
+ try{const resp=await fetch(appUrl('/studio/api/'+(cmd?'cli':'run')),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const body=await resp.json();if(!resp.ok||body.error)throw Error(body.error||`HTTP ${resp.status}`);
  if(revision!==requestRef.current){setTerminal(t=>[...t,'Result ignored: project changed while request was running.']);return}
  const used=body.action??a;
  if(used==='dataset-generate'||used==='csi-window'){
@@ -210,7 +211,7 @@ function Workspace(){
  if(!template||busy)return;const revision=requestRef.current;setBusy(true);setValidationReport(null);setLast('Validating '+template.title+'…');
  setTerminal(t=>[...t,'waveflow> validate reference '+template.id+' # GUI']);
  try{
- const response=await fetch('/studio/api/templates/validate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({template_id:template.id,project:{...project,selection}})});
+ const response=await fetch(appUrl('/studio/api/templates/validate'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({template_id:template.id,project:{...project,selection}})});
  const body=await response.json();if(!response.ok||body.error||!Array.isArray(body.checks)||typeof body.passed!=='boolean')throw Error(body.error||'Invalid validation response');
  if(revision!==requestRef.current){setTerminal(t=>[...t,'Validation ignored: project changed while request was running.']);return}
  if(body.run?.result)setOutput(body.run.action??template.action,body.run);
@@ -317,7 +318,7 @@ function Workspace(){
  return <div className="diagnostics"><b>Design diagnostics</b><p>Connections are validated for matching port domains, direction, duplicate links and RF cycles. Generic ML executes a bounded typed imported or generated dataset → preprocessing → predictor pipeline, optionally evaluating a predicted azimuth through a connected beam controller and RIS. Reference sensing blocks retain their experiment-specific runtime. Camera remains design-only; ideal radar runs in SiGMA. Other arbitrary graphs are not executable.</p>{diagnostics.length?diagnostics.map((d,i)=><pre key={i}>{d}</pre>):<p>No errors recorded. Run Validate for backend validation.</p>}<button onClick={()=>run('validate')}>Validate project</button></div>
  };
  return <div className="studio" data-theme={dark?'dark':'light'}>
- <header className="topbar"><div className="brand"><span className="brand-icon"><Activity size={24}/></span><div><strong>WaveFlow <span>Studio</span></strong><small>RF, SENSING & WIRELESS INTELLIGENCE</small></div></div><div className="project-title"><span>PROJECT /</span><b>{project.name}</b><span className="version">v2.1</span></div><div className="top-right"><span className="engine-indicator"><i/>{busy?'Executing':'Python engine'}</span><button title={dark?'Light theme':'Dark theme'} onClick={()=>setDark(!dark)}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button><a href="/" title="Legacy web interface">Classic ↗</a></div></header>
+ <header className="topbar"><div className="brand"><span className="brand-icon"><Activity size={24}/></span><div><strong>WaveFlow <span>Studio</span></strong><small>RF, SENSING & WIRELESS INTELLIGENCE</small></div></div><div className="project-title"><span>PROJECT /</span><b>{project.name}</b><span className="version">v2.1</span></div><div className="top-right"><span className="engine-indicator"><i/>{busy?'Executing':'Python engine'}</span><button title={dark?'Light theme':'Dark theme'} onClick={()=>setDark(!dark)}>{dark?<Sun size={19}/>:<Moon size={19}/>}</button><a href={classicUrl} title="Legacy web interface">Classic ↗</a></div></header>
  <nav className="menubar"><button onClick={()=>setNewOpen(true)}>New</button><button onClick={()=>fileRef.current?.click()}>Open</button><button onClick={download}>Save project</button><button className="reference-menu-button" onClick={()=>setLibraryOpen(true)}><BookOpen size={13}/> Reference templates</button><span className="line"/><button onClick={undo} disabled={!history.length}>Undo</button><button onClick={redo} disabled={!future.length}>Redo</button><span className="line"/><button onClick={()=>{setDock('Diagnostics');setBottomOpen(true)}}>Diagnostics</button><button onClick={()=>{setDock('Terminal');setBottomOpen(true)}}>Terminal</button><span className="menubar-right">Workspace / Engineering design</span><input type="file" accept=".json,application/json" hidden ref={fileRef} onChange={e=>upload(e.target.files?.[0])}/></nav>
  <div className="ribbon">
   <div className="ribbon-group"><button title="New project" onClick={()=>setNewOpen(true)}><File size={18}/><small>New</small></button><button title="Open project" onClick={()=>fileRef.current?.click()}><FolderOpen size={18}/><small>Open</small></button><button title="Save project" onClick={download}><Download size={18}/><small>Export</small></button><select aria-label="Reference preset" value="" onChange={e=>{if(e.target.value)replace(preset(e.target.value))}}><option value="">Reference presets</option><option value="indoor">Indoor RIS</option><option value="multi">Multi-RIS corridor</option><option value="direct">Direct link</option><option value="cascade">RF receive cascade</option><option value="canvas-dataset">Canvas Dataset + ML</option><option value="csi-dataset">CSI Dataset + ML</option><option value="dataset-generator">Dataset Generator + ML</option><option value="ml-predictor">ML Predictor workflow</option><option value="ml-beam">ML beam regression workflow</option></select></div>
