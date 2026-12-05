@@ -1,10 +1,12 @@
 """Run each Guided Wizard starter through the browser on a local Studio server.
 
-Start `waveflow web`, install Python Playwright and its Chromium, then run:
-    python tools/studio_wizard_smoke.py http://127.0.0.1:5000/studio/
+Install Python Playwright and Chromium, then run:
+    python tools/studio_wizard_smoke.py
+Optionally pass an existing authenticated Studio URL.
 """
 import argparse
 from pathlib import Path
+from threading import Thread
 import re
 
 from playwright.sync_api import sync_playwright
@@ -30,13 +32,31 @@ REFERENCES = {"lidar": "pass", "csi-forecast": "pass", "paper": "fail"}
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("url")
+    parser.add_argument("url", nargs="?", help="Existing Studio URL; defaults to a disposable authenticated server")
     parser.add_argument("--chromium")
     parser.add_argument("--screenshots", type=Path)
     args = parser.parse_args()
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
 
+    if args.url:
+        run_cases(args)
+        return
+    from werkzeug.serving import make_server
+    from studio_browser_auth import create_smoke_app
+    server = make_server("127.0.0.1", 0, create_smoke_app())
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        args.url = f"http://127.0.0.1:{server.server_port}/studio/"
+        run_cases(args)
+    finally:
+        server.shutdown()
+        thread.join()
+        server.server_close()
+
+
+def run_cases(args):
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=args.chromium,
                                      args=["--no-sandbox", "--use-angle=swiftshader"])

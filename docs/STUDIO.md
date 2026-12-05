@@ -85,8 +85,11 @@ such as Johari's two BER checks, is not treated as a pass.
 
 ![Guided Wizard workflow selection](studio/visual/05-guided-workflows.jpg)
 
-Browser regression: start a dedicated test Studio with an account, install Playwright and Chromium, then run (the harness prompts for test credentials)
-`python tools/studio_wizard_smoke.py http://127.0.0.1:5000/studio/`.
+Browser regression: install Playwright and Chromium, then run
+`PYTHONPATH=. python tools/studio_wizard_smoke.py`. The default starts a
+disposable loopback Studio with a real authenticated account; this is the
+GitHub Actions invocation. To use an existing test server, pass its URL
+(e.g. `http://127.0.0.1:5000/studio/`); the harness prompts for test credentials.
 
 ## 1. Start
 
