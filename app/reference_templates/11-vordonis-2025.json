@@ -1,0 +1,232 @@
+{
+  "id": "11-vordonis-2025",
+  "template_version": 1,
+  "title": "Vordonis 2025 — AoA field trials",
+  "description": "Compare source-derived ideal 1-bit RIS beam-sweep calculations with published outdoor and indoor aggregate field-trial benchmarks.",
+  "kind": "Published measurements",
+  "action": "vordonis2025",
+  "source": "Vordonis et al. (2025), arXiv:2502.10671v1, equations 3–6, Algorithm 1 and field-trial results; repository PDF examples/script/content (1).pdf.",
+  "source_url": "https://arxiv.org/abs/2502.10671",
+  "limitations": [
+    "Uses the repository's examples/script/content (1).pdf. Ideal far-field, single-polarization array-factor model; assumed half-wavelength pitch, no measured VNA S21, multipath, mutual coupling or calibration.",
+    "Outdoor/indoor aggregate checks distinguish mathematical consistency from experiment agreement. Indoor distances and environment in the paper differ; the normalized ideal plane-wave model does not model distance-dependent multipath.",
+    "The reported field margin, indoor offline error, and minimization outcome need not agree; differences remain visible."
+  ],
+  "project": {
+    "version": 1,
+    "name": "Vordonis 2025 — AoA beam sweeping",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 8.21036952345708,
+        "y": -2.1999618833714263,
+        "z": 1.3,
+        "dx": 35,
+        "dy": 120,
+        "params": {
+          "freqGHz": 3.55,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 0,
+        "y": 0,
+        "z": 1.3,
+        "dx": 285,
+        "dy": 120,
+        "params": {
+          "freqGHz": 3.55,
+          "arraySize": 32,
+          "bits": 1,
+          "maxAngle": 90,
+          "normalAngle": 0,
+          "paperSpacingLambda": 0.5
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 7.361215932167729,
+        "y": 4.249999999999999,
+        "z": 1.3,
+        "dx": 540,
+        "dy": 120,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "outdoor",
+      "scenario": 1,
+      "frequencyGHz": 3.55,
+      "paperEnvironment": "outdoor"
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "paper_nominal_geometry",
+      "path": "result.paper_nominal_geometry",
+      "description": "Nominal paper geometry",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "3.55 GHz; 32×32; 8.5 m; −15° incidence; 1.3 m height",
+      "operator": "eq"
+    },
+    {
+      "id": "outdoor_codebook_size",
+      "path": "result.outdoor_codebook_size",
+      "description": "Outdoor codebook directions",
+      "expected": 13,
+      "tolerance": 0,
+      "unit": "beams",
+      "formula": "0°:5°:60°",
+      "operator": "eq"
+    },
+    {
+      "id": "indoor_test_positions",
+      "path": "result.indoor_test_positions",
+      "description": "Indoor test positions",
+      "expected": 4,
+      "tolerance": 0,
+      "unit": "positions",
+      "formula": "0°:15°:45°",
+      "operator": "eq"
+    },
+    {
+      "id": "max_continuous_peak_error",
+      "path": "result.max_continuous_peak_error",
+      "description": "Continuous phase alignment error",
+      "expected": 0,
+      "tolerance": 1e-10,
+      "unit": "ratio",
+      "formula": "Normalized |Σ exp(j·0)/N|² = 1",
+      "operator": "eq"
+    },
+    {
+      "id": "max_uniform_closed_form_difference",
+      "path": "result.max_uniform_closed_form_difference",
+      "description": "Uniform array closed-form difference",
+      "expected": 0,
+      "tolerance": 1e-10,
+      "unit": "ratio",
+      "formula": "Independent Dirichlet kernel",
+      "operator": "eq"
+    },
+    {
+      "id": "max_core_array_factor_difference_dB",
+      "path": "result.max_core_array_factor_difference_dB",
+      "description": "Native array-factor agreement",
+      "expected": 0,
+      "tolerance": 1e-08,
+      "unit": "dB",
+      "formula": "Production primitive vs source-derived sum",
+      "operator": "eq"
+    },
+    {
+      "id": "adaptive_max_monotone",
+      "path": "result.adaptive_max_monotone",
+      "description": "Greedy maximization monotonic",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Every accepted update is non-decreasing",
+      "operator": "eq"
+    },
+    {
+      "id": "adaptive_min_monotone",
+      "path": "result.adaptive_min_monotone",
+      "description": "Greedy minimization monotonic",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Every accepted update is non-increasing",
+      "operator": "eq"
+    },
+    {
+      "id": "outdoor_model_max_error_deg",
+      "path": "result.outdoor_model_max_error_deg",
+      "description": "Outdoor maximum AoA error",
+      "expected": 0,
+      "tolerance": 0.001,
+      "unit": "deg",
+      "formula": "Reported zero error",
+      "operator": "eq"
+    },
+    {
+      "id": "outdoor_model_min_margin_dB",
+      "path": "result.outdoor_model_min_margin_dB",
+      "description": "Outdoor minimum separation vs field trials",
+      "expected": 5,
+      "tolerance": 0,
+      "unit": "dB",
+      "formula": "Reported margin at least 5 dB",
+      "operator": "min"
+    },
+    {
+      "id": "indoor_model_max_error_deg",
+      "path": "result.indoor_model_max_error_deg",
+      "description": "Indoor offline maximum error vs field trials",
+      "expected": 10,
+      "tolerance": 0.001,
+      "unit": "deg",
+      "formula": "Reported maximum 10°",
+      "operator": "eq"
+    },
+    {
+      "id": "indoor_adaptive_max_model_error_deg",
+      "path": "result.indoor_adaptive_max_model_error_deg",
+      "description": "Indoor adaptive maximum error",
+      "expected": 0,
+      "tolerance": 0.001,
+      "unit": "deg",
+      "formula": "Reported zero error",
+      "operator": "eq"
+    },
+    {
+      "id": "indoor_adaptive_min_model_unresolved_count",
+      "path": "result.indoor_adaptive_min_model_unresolved_count",
+      "description": "Indoor minimization unresolved vs reported mismatches",
+      "expected": 1,
+      "tolerance": 0,
+      "unit": "positions",
+      "formula": "Paper reports one mismatch; ideal ties counted as unresolved, not silently assigned",
+      "operator": "eq"
+    }
+  ]
+}

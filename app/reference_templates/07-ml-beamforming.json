@@ -1,0 +1,263 @@
+{
+  "id": "07-ml-beamforming",
+  "template_version": 1,
+  "title": "ML-assisted beamforming",
+  "description": "Train reproducible beam prediction from simulated observations; compare with geometry-only and exhaustive native RF on untouched held-out cases.",
+  "kind": "Synthetic ML",
+  "action": "ml-beam",
+  "source": "WaveFlow deterministic simulated train/calibration/test data, native RF codebook evaluation.",
+  "source_url": "",
+  "limitations": [
+    "Synthetic generated clouds, no real LiDAR sensor, occlusion, or physical ray model.",
+    "Human target is a proxy for a receiver carried at 1.2 m; inference uses observations, true position used only for labels/evaluation.",
+    "Sensor and ML workflow selects named nodes, not a general arbitrary graph execution engine.",
+    "Quality criteria are predeclared demonstration bounds, not external experimental ground truth.",
+    "Exhaustive is evaluation-only; ML does not need to outperform geometric steering."
+  ],
+  "project": {
+    "version": 1,
+    "name": "ML-assisted beam codebook reference",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 2,
+        "z": 1.2,
+        "dx": 30,
+        "dy": 80,
+        "params": {
+          "freqGHz": 5.8,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 5,
+        "y": 2,
+        "z": 1.2,
+        "dx": 285,
+        "dy": 80,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 16,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 90
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 8,
+        "y": 8,
+        "z": 1.2,
+        "dx": 540,
+        "dy": 80,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "Human1",
+        "name": "Human1",
+        "type": "human",
+        "x": 8,
+        "y": 8,
+        "z": 0,
+        "dx": 540,
+        "dy": 380,
+        "params": {
+          "height": 1.7,
+          "velocityX": 1.2,
+          "velocityY": 0,
+          "receiverHeight": 1.2
+        }
+      },
+      {
+        "id": "LID1",
+        "name": "LID1",
+        "type": "lidar",
+        "x": 2,
+        "y": 3,
+        "z": 1.2,
+        "dx": 30,
+        "dy": 285,
+        "params": {
+          "range": 20,
+          "noiseStd": 0.025,
+          "scanRate": 10
+        }
+      },
+      {
+        "id": "FEAT1",
+        "name": "FEAT1",
+        "type": "features",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 250,
+        "dy": 285,
+        "params": {
+          "method": "cluster shape"
+        }
+      },
+      {
+        "id": "ML1",
+        "name": "ML1",
+        "type": "ml",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 470,
+        "dy": 285,
+        "params": {
+          "model": "deterministic learned model"
+        }
+      },
+      {
+        "id": "CTL1",
+        "name": "CTL1",
+        "type": "controller",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 690,
+        "dy": 285,
+        "params": {
+          "policy": "adaptive"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "LID1-FEAT1-sensor",
+        "source": "LID1",
+        "target": "FEAT1",
+        "sourceHandle": "sensor-out",
+        "targetHandle": "sensor-in"
+      },
+      {
+        "id": "FEAT1-ML1-ml",
+        "source": "FEAT1",
+        "target": "ML1",
+        "sourceHandle": "ml-out",
+        "targetHandle": "ml-in"
+      },
+      {
+        "id": "ML1-CTL1-control",
+        "source": "ML1",
+        "target": "CTL1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      },
+      {
+        "id": "CTL1-RIS1-control",
+        "source": "CTL1",
+        "target": "RIS1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 5.8,
+      "frames": 12,
+      "frameInterval": 0.25,
+      "codebookStep": 10
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "heldout_beam_cases",
+      "path": "result.heldout_beam_cases",
+      "description": "Held-out scenes",
+      "expected": 12,
+      "tolerance": 0,
+      "unit": "scenes",
+      "formula": "Independent generated test cases",
+      "operator": "eq"
+    },
+    {
+      "id": "evaluated_beam_cases",
+      "path": "result.evaluated_beam_cases",
+      "description": "Evaluated beam cases",
+      "expected": 8,
+      "tolerance": 0,
+      "unit": "scenes",
+      "formula": "At least 8 of 12 localized cases",
+      "operator": "min"
+    },
+    {
+      "id": "mean_ml_regret_dB",
+      "path": "result.mean_ml_regret_dB",
+      "description": "ML SNR regret vs exhaustive",
+      "expected": 3,
+      "tolerance": 0,
+      "unit": "dB",
+      "formula": "Mean(SNR oracle − SNR ML) ≤ 3 dB",
+      "operator": "max"
+    },
+    {
+      "id": "mean_ml_angle_error_deg",
+      "path": "result.mean_ml_angle_error_deg",
+      "description": "ML mean circular beam error",
+      "expected": 15,
+      "tolerance": 0,
+      "unit": "deg",
+      "formula": "Mean circular difference vs true azimuth ≤ 15°",
+      "operator": "max"
+    },
+    {
+      "id": "ml_probes_for_selection",
+      "path": "result.ml_probes_for_selection",
+      "description": "ML selection RF probes",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "probes",
+      "formula": "Prediction uses point-cloud features only",
+      "operator": "eq"
+    },
+    {
+      "id": "exhaustive_rf_probes_per_case",
+      "path": "result.exhaustive_rf_probes_per_case",
+      "description": "Exhaustive codebook size",
+      "expected": 36,
+      "tolerance": 0,
+      "unit": "probes",
+      "formula": "360/10 = 36 requested commands, not necessarily distinct physical beams",
+      "operator": "eq"
+    }
+  ]
+}

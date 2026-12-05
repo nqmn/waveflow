@@ -1,0 +1,139 @@
+{
+  "id": "08-simris-published",
+  "template_version": 1,
+  "title": "Published SimRIS LOS geometry",
+  "description": "Basar et al. indoor geometry; deterministic LOS subset and independently calculated path gains and array scaling.",
+  "kind": "Published model",
+  "action": "simris-reference",
+  "source": "Basar, Yildirim & Kilinc (2021), Indoor and Outdoor Physical Channel Modeling and Efficient Positioning for Reconfigurable Intelligent Surfaces in mmWave Bands, DOI 10.1109/TCOMM.2021.3113954.",
+  "source_url": "https://doi.org/10.1109/TCOMM.2021.3113954",
+  "limitations": [
+    "Ideal deterministic LOS subset; no simulated direct path, NLOS, shadowing, hardware effects or SDR measurement.",
+    "The paper's complete stochastic curves are not claimed to be reproduced."
+  ],
+  "project": {
+    "version": 1,
+    "name": "SimRIS published-model indoor LOS",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 25,
+        "z": 2,
+        "dx": 35,
+        "dy": 120,
+        "params": {
+          "freqGHz": 28,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 40,
+        "y": 50,
+        "z": 2,
+        "dx": 285,
+        "dy": 120,
+        "params": {
+          "freqGHz": 28,
+          "arraySize": 16,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 38,
+        "y": 48,
+        "z": 1,
+        "dx": 540,
+        "dy": 120,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      }
+    ],
+    "settings": {
+      "engine": "simris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 28
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "path_gain_ap_ris_dB",
+      "path": "result.path_gain_ap_ris_dB",
+      "description": "TX–RIS LOS path gain",
+      "expected": -90.33933744538469,
+      "tolerance": 1e-05,
+      "unit": "dB",
+      "formula": "−20log10(4π/λ) −17.3log10(√(40²+25²))",
+      "operator": "eq"
+    },
+    {
+      "id": "path_gain_ris_ue_dB",
+      "path": "result.path_gain_ris_ue_dB",
+      "description": "RIS–RX LOS path gain",
+      "expected": -69.63913051954322,
+      "tolerance": 1e-05,
+      "unit": "dB",
+      "formula": "−20log10(4π/λ) −17.3log10(3)",
+      "operator": "eq"
+    },
+    {
+      "id": "channel_gain_dB",
+      "path": "result.channel_gain_dB",
+      "description": "Coherently aligned channel gain",
+      "expected": -102.01645589378327,
+      "tolerance": 1e-05,
+      "unit": "dB",
+      "formula": "PL₁ + PL₂ + Gₑ(0°) + Gₑ(arcsin(1/3)) + 20log10(256)",
+      "operator": "eq"
+    },
+    {
+      "id": "array_scaling_dB",
+      "path": "result.array_scaling_dB",
+      "description": "64→256 elements",
+      "expected": 12.041199826559248,
+      "tolerance": 1e-06,
+      "unit": "dB",
+      "formula": "20log10(256/64)",
+      "operator": "eq"
+    }
+  ]
+}

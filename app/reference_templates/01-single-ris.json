@@ -1,0 +1,159 @@
+{
+  "id": "01-single-ris",
+  "template_version": 1,
+  "title": "Single-RIS beamforming",
+  "description": "Native link, quantized phase grid, independent geometry, noise floor and normalized planar array factor.",
+  "kind": "Analytical",
+  "action": "single-beam",
+  "source": "Independent geometry and numerical model reference; WaveFlow Studio",
+  "source_url": "",
+  "limitations": [
+    "Absolute native received power and SNR are model outputs, not measurements.",
+    "The normalized planar array-factor diagnostic is separate from the native RIS incident-field phase grid."
+  ],
+  "project": {
+    "version": 1,
+    "name": "Single-RIS analytical reference",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 2,
+        "z": 0,
+        "dx": 35,
+        "dy": 120,
+        "params": {
+          "freqGHz": 5.8,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 5,
+        "y": 2,
+        "z": 0,
+        "dx": 285,
+        "dy": 120,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 16,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 8,
+        "y": 8,
+        "z": 0,
+        "dx": 540,
+        "dy": 120,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 5.8
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "beam_angle",
+      "path": "result.beam_angle",
+      "description": "RIS-to-UE azimuth",
+      "expected": 63.43494882292201,
+      "tolerance": 1e-06,
+      "unit": "deg",
+      "formula": "atan2(8−2, 8−5) × 180/π",
+      "operator": "eq"
+    },
+    {
+      "id": "element_count",
+      "path": "result.element_count",
+      "description": "16 × 16 elements",
+      "expected": 256,
+      "tolerance": 0,
+      "unit": "elements",
+      "formula": "16²",
+      "operator": "eq"
+    },
+    {
+      "id": "invalid_phase_count",
+      "path": "result.invalid_phase_count",
+      "description": "Invalid 2-bit states",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "elements",
+      "formula": "All phases belong to {0, 90, 180, 270}°",
+      "operator": "eq"
+    },
+    {
+      "id": "max_phase_error_deg",
+      "path": "result.max_phase_error_deg",
+      "description": "Maximum circular quantization error",
+      "expected": 45,
+      "tolerance": 1e-07,
+      "unit": "deg",
+      "formula": "180 / 2² (upper bound)",
+      "operator": "max"
+    },
+    {
+      "id": "native_noise_floor_dBm",
+      "path": "result.native_noise_floor_dBm",
+      "description": "Thermal noise + 5 dB NF",
+      "expected": -95.98970004336019,
+      "tolerance": 1e-05,
+      "unit": "dBm",
+      "formula": "-174 + 10 log10(20e6) + 5",
+      "operator": "eq"
+    },
+    {
+      "id": "ideal_pattern_at_target_dB",
+      "path": "result.ideal_pattern_at_target_dB",
+      "description": "Perfect ideal-array alignment",
+      "expected": 0,
+      "tolerance": 1e-06,
+      "unit": "dB",
+      "formula": "20 log10(|sum(exp(j·0))/256|)",
+      "operator": "eq"
+    }
+  ]
+}

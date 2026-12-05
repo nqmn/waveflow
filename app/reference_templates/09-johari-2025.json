@@ -1,0 +1,204 @@
+{
+  "id": "09-johari-2025",
+  "template_version": 1,
+  "title": "Johari 2025 — 5.8 GHz SDR validation",
+  "description": "Replay reported SDR EVM/RSSI to verify SNR and BER conventions in the accepted author manuscript, Table 2.",
+  "kind": "Published measurements",
+  "action": "paper",
+  "source": "Safpbri Johari et al. (2025), IEEE Access 13, 182556–182568, DOI 10.1109/ACCESS.2025.3624689; author manuscript Section VI-B, Eq. 10 and Table 2",
+  "source_url": "https://doi.org/10.1109/ACCESS.2025.3624689",
+  "limitations": [
+    "Measured EVM/RSSI are inputs; schematic geometry is illustrative and does not generate the measurements.",
+    "Two Table 2 BER checks intentionally reveal the difference between the accepted manuscript's non-equivalent Q and erfc forms. Final publisher PDF not independently inspected.",
+    "No CST, RF choke, actual hardware or measured pattern reproduction."
+  ],
+  "project": {
+    "version": 1,
+    "name": "Johari SDR published measurement replay",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 35,
+        "dy": 120,
+        "params": {
+          "freqGHz": 5.8,
+          "powerDbm": 20,
+          "bandwidthMHz": 1
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 7,
+        "y": 0,
+        "z": 0,
+        "dx": 285,
+        "dy": 120,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 16,
+          "bits": 1,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 3.4644660940672627,
+        "y": 3.5355339059327373,
+        "z": 0,
+        "dx": 540,
+        "dy": 120,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 5.8,
+      "paperEvmOffPct": 57.3,
+      "paperEvmOnPct": 24.39,
+      "paperRssiOffDbm": -56.82,
+      "paperRssiOnDbm": -43.71
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "snr_off_db",
+      "path": "result.snr_off_db",
+      "description": "SNR without RIS (Table 2)",
+      "expected": 4.84,
+      "tolerance": 0.005,
+      "unit": "dB",
+      "formula": "−20log10(0.5730)",
+      "operator": "eq"
+    },
+    {
+      "id": "snr_on_db",
+      "path": "result.snr_on_db",
+      "description": "SNR with RIS (Table 2)",
+      "expected": 12.26,
+      "tolerance": 0.005,
+      "unit": "dB",
+      "formula": "−20log10(0.2439)",
+      "operator": "eq"
+    },
+    {
+      "id": "snr_gain_db",
+      "path": "result.snr_gain_db",
+      "description": "SNR improvement",
+      "expected": 7.42,
+      "tolerance": 0.005,
+      "unit": "dB",
+      "formula": "12.25576 − 4.83691",
+      "operator": "eq"
+    },
+    {
+      "id": "rssi_gain_db",
+      "path": "result.rssi_gain_db",
+      "description": "RSSI improvement",
+      "expected": 13.11,
+      "tolerance": 0.005,
+      "unit": "dB",
+      "formula": "−43.71 − (−56.82)",
+      "operator": "eq"
+    },
+    {
+      "id": "phase_state_count",
+      "path": "result.phase_state_count",
+      "description": "Binary phase states",
+      "expected": 2,
+      "tolerance": 0,
+      "unit": "states",
+      "formula": "2¹",
+      "operator": "eq"
+    },
+    {
+      "id": "phase_mismatch_count",
+      "path": "result.phase_mismatch_count",
+      "description": "Binary profile reference mismatches",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "elements",
+      "formula": "Nearest state via sign(cos(φ))",
+      "operator": "eq"
+    },
+    {
+      "id": "q_function_ber_off",
+      "path": "result.q_function_ber_off",
+      "description": "Q-form BER OFF vs Table 2",
+      "expected": 0.00679,
+      "tolerance": 5e-06,
+      "unit": "ratio",
+      "formula": "0.5 erfc(1/EVM RMS)",
+      "operator": "eq"
+    },
+    {
+      "id": "q_function_ber_on",
+      "path": "result.q_function_ber_on",
+      "description": "Q-form BER ON vs Table 2",
+      "expected": 3.35e-09,
+      "tolerance": 5e-12,
+      "unit": "ratio",
+      "formula": "0.5 erfc(1/EVM RMS)",
+      "operator": "eq"
+    },
+    {
+      "id": "ber_off",
+      "path": "result.ber_off",
+      "description": "WaveFlow BER OFF vs Table 2",
+      "expected": 0.00679,
+      "tolerance": 5e-06,
+      "unit": "ratio",
+      "formula": "0.5 erfc(1/(√2 EVM RMS)); printed form mismatch retained",
+      "operator": "eq"
+    },
+    {
+      "id": "ber_on",
+      "path": "result.ber_on",
+      "description": "WaveFlow BER ON vs Table 2",
+      "expected": 3.35e-09,
+      "tolerance": 5e-12,
+      "unit": "ratio",
+      "formula": "0.5 erfc(1/(√2 EVM RMS)); printed form mismatch retained",
+      "operator": "eq"
+    }
+  ]
+}

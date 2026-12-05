@@ -36,7 +36,7 @@ Open **http://127.0.0.1:5000/studio/** in your browser. The original GUI is stil
 
 Studio combines a node-based schematic editor, physical environment, RF simulation, result inspection and a bottom WaveFlow terminal. It uses the existing Python simulation engine, not a JavaScript approximation.
 
-**[Studio user guide with screenshots](docs/STUDIO.md)** · **[INSTALL.md](INSTALL.md)**
+**[Studio user guide with screenshots](docs/STUDIO.md)** · **[11 reproducible reference experiments](docs/STUDIO_TEMPLATES.md)** · **[INSTALL.md](INSTALL.md)**
 
 Full installation options: **[INSTALL.md](INSTALL.md)**  
 Step-by-step tutorials: **[TUTORIAL.md](TUTORIAL.md)**

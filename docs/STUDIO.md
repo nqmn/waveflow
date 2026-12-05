@@ -83,11 +83,11 @@ Type a command and press Enter. The console uses the current GUI project.
 
 Use Up/Down for command history. The console is a bounded WaveFlow command interpreter, not an operating-system shell.
 
-## 7. Sensor and AI roadmap
+## 7. Reference experiments and Sensor/AI
 
-![Design-only LiDAR block and dark mode](studio/13-sensor-planned.jpg)
+![Synthetic LiDAR reference schematic](studio/references/05-lidar-human-schematic.jpg)
 
-LiDAR, camera, radar, human targets, preprocessing, ML inference and beam-controller blocks are **design-only** in this version. They prepare the graph for future simulated sensor data, human localization and adaptive RIS beamforming; they do not execute or train a model yet.
+Open **Reference templates** for 11 reproducible experiments with fixed expected values, actual results, tolerances and exportable evidence. LiDAR human localization, tracking and ML beam selection run on generated data through specific research actions. Camera and radar are still design-only; arbitrary sensor/control graph execution and real sensor integration are not supported. See the [reference experiment guide](STUDIO_TEMPLATES.md).
 
 ## Development
 

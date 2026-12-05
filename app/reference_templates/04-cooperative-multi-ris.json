@@ -1,0 +1,172 @@
+{
+  "id": "04-cooperative-multi-ris",
+  "template_version": 1,
+  "title": "Cooperative multi-RIS combining",
+  "description": "Exact discrete common-panel phase optimization on ideal parallel free-space SISO paths.",
+  "kind": "Analytical",
+  "action": "cooperative",
+  "source": "Independent geometry and numerical model reference; WaveFlow Studio",
+  "source_url": "",
+  "limitations": [
+    "Ideal narrowband known coefficients and perfect element focusing; only common panel offsets are quantized.",
+    "Not serial multi-hop, real hardware or a full-wave solver."
+  ],
+  "project": {
+    "version": 1,
+    "name": "Equal-amplitude coherent parallel RIS",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 35,
+        "dy": 120,
+        "params": {
+          "freqGHz": 5.8,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 5,
+        "y": 3,
+        "z": 0,
+        "dx": 285,
+        "dy": 65,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 8,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0,
+          "reflectionMagnitude": 1
+        }
+      },
+      {
+        "id": "RIS2",
+        "name": "RIS2",
+        "type": "ris",
+        "x": 5,
+        "y": -3,
+        "z": 0,
+        "dx": 285,
+        "dy": 265,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 8,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0,
+          "reflectionMagnitude": 1
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 10,
+        "y": 0,
+        "z": 0,
+        "dx": 540,
+        "dy": 120,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "AP1-RIS2-rf",
+        "source": "AP1",
+        "target": "RIS2",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS2-UE1-rf",
+        "source": "RIS2",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 5.8
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "optimized_gain_over_best_dB",
+      "path": "result.optimized_gain_over_best_dB",
+      "description": "Equal coherent amplitudes",
+      "expected": 6.020599913279624,
+      "tolerance": 1e-06,
+      "unit": "dB",
+      "formula": "10 log10(|a+a|²/|a|²)",
+      "operator": "eq"
+    },
+    {
+      "id": "incoherent_gain_over_best_dB",
+      "path": "result.incoherent_gain_over_best_dB",
+      "description": "Incoherent power sum",
+      "expected": 3.010299956639812,
+      "tolerance": 1e-06,
+      "unit": "dB",
+      "formula": "10 log10(2|a|²/|a|²)",
+      "operator": "eq"
+    },
+    {
+      "id": "opposed_pair_residual_ratio",
+      "path": "result.opposed_pair_residual_ratio",
+      "description": "Continuous counter-phase null",
+      "expected": 0,
+      "tolerance": 1e-12,
+      "unit": "ratio",
+      "formula": "|a−a|²/|2a|²",
+      "operator": "eq"
+    },
+    {
+      "id": "optimized_normalized_power",
+      "path": "result.optimized_normalized_power",
+      "description": "Absolute ideal normalized power",
+      "expected": 1.6150779449937518e-08,
+      "tolerance": 1e-15,
+      "unit": "ratio",
+      "formula": "|2×10^(6/20)×64×(λ/4π)²/(√34×√34)|²",
+      "operator": "eq"
+    }
+  ]
+}

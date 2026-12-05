@@ -2915,3 +2915,33 @@ Change budget: Studio source/build output, app blueprint registration/routes, CL
 - Real Chromium smoke passed: 13 screenshots, backend simulation/terminal requests, inspector editing, undo/redo, wire insertion with 3 dB gain change, project export/import, theme and dock controls.
 - Sensor/ML components are design-only. Geometry is not full-wave simulation. OFDM instruments display TX samples; ideal matched RF cascade is not frequency-selective.
 - Branch target only: `feat/waveflow-studio-v2.1`; no merge to main, tags or package publishing.
+
+## Task: Reproducible Studio research templates
+Mode: Standard
+Risk: Medium
+Confidence: Guarded
+Operational risk: Contained / Trivial
+Affected: additive Studio research actions, catalog/validation API, Studio UI and docs/tests.
+Consumers: optional WaveFlow Studio; native CLI/core equations preserved.
+Rollback plan: revert feature-branch commits; no changes to main or releases.
+Change budget: research modules, immutable JSON templates, Studio integration and compiled assets, tests and guide/screenshots.
+
+### Scope
+- Eleven reference templates: single-RIS, phase quantization, multi-RIS selection, coherent parallel RIS, synthetic LiDAR human steering, tracking, ML-assisted steering, SimRIS published-model LOS, Johari SDR calculation replay, Liu quantization/codebook and Vordonis AoA field benchmark.
+- Independent mathematical references / explicit thresholds, reproducible inputs, observed/reference/tolerance rows and downloadable artifacts; no claim of hardware validation.
+- Paper replay explicitly distinguishes EVM-derived SNR and conflicting BER conventions from an author manuscript.
+- [A: Synthetic LiDAR and ML experiments are bounded demonstrations, not real-world validation.]
+
+### Steps
+- [x] Identify existing native models, validation gaps and primary papers
+- [x] Implement isolated research actions and template catalog
+- [x] Integrate UI, test and document
+- [x] Prepare tested feature-branch commit
+
+### Review
+- 599 pytest tests pass (76 new); two pre-existing pytest deprecation warnings.
+- Browser regression and the full 11-template real API smoke pass; 21 new research screenshots.
+- Nine template baseline reports pass. Johari (8/10) and Vordonis (10/13) intentionally expose five benchmark mismatches; tests assert those outcomes.
+- Final Vite build and clean wheel contents checked: all 11 JSON references and current browser assets.
+- Synthetic sensor/ML only; native FOV clipping and orientation limits reported. Published field-trial replay is idealized, not physical validation.
+- Publish target: existing `feat/waveflow-studio-v2.1` only; no main merge or release.

@@ -1,0 +1,159 @@
+{
+  "id": "02-phase-quantization",
+  "template_version": 1,
+  "title": "RIS phase quantization 1–4 bit",
+  "description": "Runs the same native link for all four bit depths; verifies finite phase states and the current loss model.",
+  "kind": "Analytical",
+  "action": "phase-compare",
+  "source": "Independent geometry and numerical model reference; WaveFlow Studio",
+  "source_url": "",
+  "limitations": [
+    "Loss formula matches the WaveFlow RMS-sinc approximation, not an ideal uniform-distribution coherent gain law.",
+    "Bit depth is intentionally swept, overriding the selected RIS bit setting."
+  ],
+  "project": {
+    "version": 1,
+    "name": "RIS phase-resolution sweep",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 2,
+        "z": 0,
+        "dx": 35,
+        "dy": 120,
+        "params": {
+          "freqGHz": 5.8,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 5,
+        "y": 2,
+        "z": 0,
+        "dx": 285,
+        "dy": 120,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 16,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 8,
+        "y": 8,
+        "z": 0,
+        "dx": 540,
+        "dy": 120,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 5.8
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "loss_1bit_dB",
+      "path": "result.loss_1bit_dB",
+      "description": "1-bit model loss",
+      "expected": -1.67063026303756,
+      "tolerance": 1e-06,
+      "unit": "dB",
+      "formula": "20 log10[0.95 sin(π/(2^b√3))/(π/(2^b√3))]",
+      "operator": "eq"
+    },
+    {
+      "id": "loss_2bit_dB",
+      "path": "result.loss_2bit_dB",
+      "description": "2-bit model loss",
+      "expected": -0.7452558256407009,
+      "tolerance": 1e-06,
+      "unit": "dB",
+      "formula": "20 log10[0.95 sin(π/(2^b√3))/(π/(2^b√3))]",
+      "operator": "eq"
+    },
+    {
+      "id": "loss_3bit_dB",
+      "path": "result.loss_3bit_dB",
+      "description": "3-bit model loss",
+      "expected": -0.5200710066862767,
+      "tolerance": 1e-06,
+      "unit": "dB",
+      "formula": "20 log10[0.95 sin(π/(2^b√3))/(π/(2^b√3))]",
+      "operator": "eq"
+    },
+    {
+      "id": "loss_4bit_dB",
+      "path": "result.loss_4bit_dB",
+      "description": "4-bit model loss",
+      "expected": -0.4641396665784947,
+      "tolerance": 1e-06,
+      "unit": "dB",
+      "formula": "20 log10[0.95 sin(π/(2^b√3))/(π/(2^b√3))]",
+      "operator": "eq"
+    },
+    {
+      "id": "invalid_phase_count",
+      "path": "result.invalid_phase_count",
+      "description": "Total invalid states",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "elements",
+      "formula": "Each state is an integer multiple of 360/2^b",
+      "operator": "eq"
+    },
+    {
+      "id": "all_phase_errors_bounded",
+      "path": "result.all_phase_errors_bounded",
+      "description": "All phase errors bounded",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Circular error ≤ 180/2^b",
+      "operator": "eq"
+    }
+  ]
+}

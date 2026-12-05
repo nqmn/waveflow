@@ -1,0 +1,201 @@
+{
+  "id": "03-multi-ris-selection",
+  "template_version": 1,
+  "title": "Multi-RIS selection",
+  "description": "Ranks three independent candidate links with native WaveFlow LightRIS or SimRIS; not coherent combining.",
+  "kind": "Native model",
+  "action": "multi-select",
+  "source": "Independent geometry and numerical model reference; WaveFlow Studio",
+  "source_url": "",
+  "limitations": [
+    "Model-specific selection ranking, not hardware or independent channel-gain validation.",
+    "No simultaneous or serial RIS combination."
+  ],
+  "project": {
+    "version": 1,
+    "name": "Independent three-RIS selection",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 2,
+        "z": 0,
+        "dx": 35,
+        "dy": 120,
+        "params": {
+          "freqGHz": 5.8,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 5,
+        "y": 2,
+        "z": 0,
+        "dx": 285,
+        "dy": 120,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 16,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "RIS2",
+        "name": "RIS2",
+        "type": "ris",
+        "x": 6,
+        "y": 6,
+        "z": 0,
+        "dx": 285,
+        "dy": 300,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 16,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "RIS3",
+        "name": "RIS3",
+        "type": "ris",
+        "x": 2,
+        "y": 8,
+        "z": 0,
+        "dx": 285,
+        "dy": 480,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 16,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 8,
+        "y": 8,
+        "z": 0,
+        "dx": 540,
+        "dy": 120,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "AP1-RIS2-rf",
+        "source": "AP1",
+        "target": "RIS2",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS2-UE1-rf",
+        "source": "RIS2",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "AP1-RIS3-rf",
+        "source": "AP1",
+        "target": "RIS3",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS3-UE1-rf",
+        "source": "RIS3",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 5.8
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "candidate_count",
+      "path": "result.candidate_count",
+      "description": "Candidate panels",
+      "expected": 3,
+      "tolerance": 0,
+      "unit": "panels",
+      "formula": "Three separate RIS nodes",
+      "operator": "eq"
+    },
+    {
+      "id": "feasible_count",
+      "path": "result.feasible_count",
+      "description": "Finite candidate estimates",
+      "expected": 3,
+      "tolerance": 0,
+      "unit": "panels",
+      "formula": "All three have independent finite model results",
+      "operator": "eq"
+    },
+    {
+      "id": "best_ris",
+      "path": "result.best_ris",
+      "description": "Best panel (native regression fixture)",
+      "expected": "RIS2",
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Frozen rank from the native model, not an independent propagation proof",
+      "operator": "eq"
+    },
+    {
+      "id": "best_beam_angle_deg",
+      "path": "result.best_beam_angle_deg",
+      "description": "Best panel geometric azimuth",
+      "expected": 45,
+      "tolerance": 1e-06,
+      "unit": "deg",
+      "formula": "atan2(8−6, 8−6) × 180/π",
+      "operator": "eq"
+    }
+  ]
+}

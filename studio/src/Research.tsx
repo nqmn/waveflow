@@ -1,0 +1,139 @@
+import React,{useEffect,useMemo,useState} from 'react';
+import {BookOpen,CheckCircle2,ChevronRight,CircleAlert,ClipboardCheck,Download,ExternalLink,FlaskConical,LockKeyhole,Play,Search,X} from 'lucide-react';
+import type {Project} from './model';
+import {PhaseGrid} from './Charts';
+
+export type Evidence=Record<string,any>;
+export interface ReferenceSummary {
+  id:string;title:string;description:string;kind:string;action:string;source?:string|string[];source_url?:string;limitations?:string|string[];
+}
+export interface ReferenceCheck {
+  id:string;description:string;expected:unknown;tolerance?:unknown;unit?:string;formula?:string;actual?:unknown;passed?:boolean;[key:string]:unknown;
+}
+export interface ReferenceTemplate extends ReferenceSummary {project:Project;checks:ReferenceCheck[];[key:string]:unknown}
+export interface ValidationReport {
+  template_id:string;modified:boolean;passed:boolean;checks:ReferenceCheck[];run:Evidence;warnings?:string[];[key:string]:unknown;
+}
+export const RESEARCH_ACTIONS=['single-beam','multi-select','cooperative','lidar','tracking','ml-beam','phase-compare','paper','simris-reference','liu2024','vordonis2025'];
+export function actionLabel(a:string){return ({'single-beam':'Single-RIS beamforming','multi-select':'Multi-RIS selection','cooperative':'Cooperative phase alignment','lidar':'LiDAR localization','tracking':'Adaptive human tracking','ml-beam':'ML-assisted beamforming','phase-compare':'Phase quantization comparison','paper':'Published research validation','simris-reference':'SimRIS published-model validation','liu2024':'Liu et al. reference','vordonis2025':'Vordonis et al. reference','connect':'RIS connect','direct':'Direct link','cascade':'RF cascade','sweep':'Beam sweep'} as Record<string,string>)[a]??a}
+const strList=(v:unknown):string[]=>Array.isArray(v)?v.filter(x=>typeof x==='string'):typeof v==='string'?[v]:[];
+export async function getReferenceTemplate(id:string):Promise<ReferenceTemplate>{
+ const r=await fetch('/studio/api/templates/'+encodeURIComponent(id));
+ const body=await r.json();
+ if(!r.ok||body.error||!body.template)throw Error(body.error||'Reference template unavailable');
+ return body.template;
+}
+export function saveFile(filename:string,content:string,type='application/json'){
+ const blob=new Blob([content],{type}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=filename;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function val(v:unknown){
+ if(v===null||v===undefined)return '—';
+ if(typeof v==='number')return Number.isFinite(v)?String(Number(v.toPrecision(8))):'—';
+ if(typeof v==='boolean')return v?'Yes':'No';
+ return typeof v==='object'?JSON.stringify(v):String(v);
+}
+function sources(value:unknown){
+ return strList(value).map((source,i)=><p key={i}>{/^https?:\/\//i.test(source)?<a href={source} target="_blank" rel="noreferrer"><ExternalLink size={12}/> {source}</a>:source}</p>);
+}
+function checkPass(c:ReferenceCheck){return c.passed===true}
+function displayedSources(t:ReferenceTemplate|null|undefined){return Array.from(new Set([...strList(t?.source),...strList(t?.source_url)]))}
+function CheckTable({checks,observed=false}:{checks:ReferenceCheck[];observed?:boolean}){
+ if(!checks?.length)return <div className="empty-state">No reference checks provided.</div>;
+ return <div className="evidence-table check-table"><table><thead><tr><th>Validation criterion</th><th>Expected</th>{observed&&<th>Observed</th>}<th>Tolerance</th>{observed&&<th>Result</th>}</tr></thead><tbody>{checks.map((c,i)=><tr key={c.id??i}><td><b>{c.description??c.id}</b>{c.formula&&<small className="reference-formula">{c.formula}</small>}</td><td>{c.operator==='min'?'≥ ':c.operator==='max'?'≤ ':''}{val(c.expected)} {c.unit??''}</td>{observed&&<td>{val(c.actual)} {c.unit??''}</td>}<td>{val(c.tolerance)} {c.unit??''}</td>{observed&&<td><span className={'reference-badge '+(checkPass(c)?'pass':'fail')}>{checkPass(c)?'PASS':'FAIL'}</span></td>}</tr>)}</tbody></table></div>
+}
+export function TemplateLibrary({onClose,onLoad,activeId}:{onClose:()=>void;onLoad:(t:ReferenceTemplate)=>void;activeId?:string}){
+ const [list,setList]=useState<ReferenceSummary[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[query,setQuery]=useState(''),[selected,setSelected]=useState(activeId??''),[detail,setDetail]=useState<ReferenceTemplate|null>(null),[detailLoading,setDetailLoading]=useState(false),[detailError,setDetailError]=useState('');
+ useEffect(()=>{let alive=true;fetch('/studio/api/templates').then(async r=>{let d=await r.json();if(!r.ok||d.error||!Array.isArray(d.templates))throw Error(d.error||'Unable to retrieve reference templates');return d.templates as ReferenceSummary[]}).then(templates=>{if(alive){setList(templates);setSelected(id=>templates.some(t=>t.id===id)?id:templates[0]?.id??'')}}).catch(e=>alive&&setError(String(e.message??e))).finally(()=>alive&&setLoading(false));return()=>{alive=false}},[]);
+ useEffect(()=>{if(!selected)return;let alive=true;setDetail(null);setDetailError('');setDetailLoading(true);getReferenceTemplate(selected).then(t=>alive&&setDetail(t)).catch(e=>alive&&setDetailError(String(e.message??e))).finally(()=>alive&&setDetailLoading(false));return()=>{alive=false}},[selected]);
+ useEffect(()=>{const event=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.stopPropagation();onClose()}};window.addEventListener('keydown',event);return()=>window.removeEventListener('keydown',event)},[onClose]);
+ const visible=list.filter(t=>[t.title,t.description,t.kind,t.action].join(' ').toLowerCase().includes(query.toLowerCase()));
+ return <div className="reference-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
+   <section className="reference-dialog" role="dialog" aria-modal="true" aria-label="Reference templates">
+    <header className="reference-dialog-header"><div className="research-icon"><BookOpen size={21}/></div><div><h2>Reference templates</h2><p>Reproducible beamforming and sensing experiments</p></div><button aria-label="Close template library" title="Close template library" onClick={onClose}><X size={20}/></button></header>
+    <div className="reference-dialog-body">
+      <aside className="reference-list"><div className="reference-search"><Search size={15}/><input aria-label="Search reference templates" placeholder="Search experiments…" value={query} onChange={e=>setQuery(e.target.value)} autoFocus/></div><div className="reference-list-label">{visible.length} REFERENCE EXPERIMENT{visible.length===1?'':'S'}</div>
+      {loading?<p className="reference-placeholder">Loading templates…</p>:error?<p className="reference-placeholder reference-error">{error}</p>:!visible.length?<p className="reference-placeholder">No templates match your search.</p>:visible.map(t=><button className={'reference-option '+(t.id===selected?'active':'')} key={t.id} onClick={()=>setSelected(t.id)}><span><small>{t.kind}</small><b>{t.title}</b><span>{actionLabel(t.action)}</span></span><ChevronRight size={14}/></button>)}</aside>
+      <main className="reference-detail">
+       {detailLoading?<div className="empty-state">Loading reference configuration…</div>:detailError?<div className="reference-error">{detailError}</div>:detail?<><div className="reference-kicker"><LockKeyhole size={12}/> VERSIONED REFERENCE · READ-ONLY {typeof detail.template_version==='string'||typeof detail.template_version==='number'?'· v'+String(detail.template_version):''}</div><h2>{detail.title}</h2><p className="reference-description">{detail.description}</p><div className="reference-facts"><div><span>Analysis</span><b>{actionLabel(detail.action)}</b></div><div><span>Components</span><b>{detail.project?.nodes?.length??'—'}</b></div><div><span>Random seed</span><b>{detail.project?.settings?.seed??'—'}</b></div><div><span>Checks</span><b>{detail.checks?.length??0}</b></div></div>
+       <h3>Expected results</h3><p className="reference-hint">These values come from the packaged reference. No test has been run yet.</p><CheckTable checks={detail.checks}/>
+       {displayedSources(detail).length>0&&<><h3>Source</h3><div className="reference-sources">{sources(displayedSources(detail))}</div></>}
+       {strList(detail.limitations).length>0&&<><h3>Assumptions &amp; limitations</h3><ul className="reference-limitations">{strList(detail.limitations).map((v,i)=><li key={i}>{v}</li>)}</ul></>}
+       </>:<div className="empty-state">Choose an experiment to inspect its reference values.</div>}
+      </main>
+    </div>
+    <footer className="reference-dialog-footer"><span><LockKeyhole size={14}/> An editable copy is created; original references remain unchanged.</span><button onClick={onClose}>Cancel</button><button className="reference-primary" disabled={!detail||detailLoading} onClick={()=>detail&&onLoad(detail)}><BookOpen size={15}/> Load template</button></footer>
+   </section>
+ </div>
+}
+function rowsAsObjects(rows:unknown):Evidence[]{
+ if(!Array.isArray(rows))return [];
+ return rows.map((r,i)=>Array.isArray(r)?Object.fromEntries(r.map((v,j)=>['column_'+(j+1),v])):r&&typeof r==='object'?r:{index:i,value:r});
+}
+function exportCSV(filename:string,rows:unknown){
+ const values=rowsAsObjects(rows);if(!values.length)return;
+ const keys=Array.from(new Set(values.flatMap(Object.keys)));
+ // Protect CSV consumers from interpreting textual fields as spreadsheet formulas.
+ const cell=(v:unknown)=>{let s=v===null||v===undefined?'':typeof v==='object'?JSON.stringify(v):String(v);if(typeof v==='string'&&/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
+ saveFile(filename,[keys.map(cell).join(','),...values.map(r=>keys.map(k=>cell(r[k])).join(','))].join('\n'),'text/csv;charset=utf-8');
+}
+function EvidenceRows({rows,title='Detailed results'}:{rows:unknown;title?:string}){
+ const data=rowsAsObjects(rows);if(!data.length)return null;
+ const keys=Array.from(new Set(data.flatMap(Object.keys)));
+ return <section className="research-section"><div className="research-section-title"><h3>{title}</h3><span>{data.length} rows</span></div><div className="evidence-table"><table><thead><tr>{keys.map(k=><th key={k}>{k.replaceAll('_',' ')}</th>)}</tr></thead><tbody>{data.slice(0,300).map((r,i)=><tr key={i}>{keys.map(k=><td key={k}>{typeof r[k]==='boolean'&&['pass','passed'].includes(k)?<span className={'reference-badge '+(r[k]?'pass':'fail')}>{r[k]?'PASS':'FAIL'}</span>:val(r[k])}</td>)}</tr>)}</tbody></table></div>{data.length>300&&<p className="reference-hint">Showing 300 rows. Export CSV or JSON to inspect every row.</p>}</section>
+}
+type Series={label:string;color:string;points:{x:number;y:number}[]};
+const palette=['#1697a6','#cf913a','#8c75c8','#5487cc','#258a69','#d26b81'];
+function finite(n:unknown):n is number{return typeof n==='number'&&Number.isFinite(n)}
+function EvidencePlot({title,xLabel,yLabel,series,scatter=false,sameScale=false}:{title:string;xLabel:string;yLabel:string;series:Series[];scatter?:boolean;sameScale?:boolean}){
+ const all=series.flatMap(s=>s.points).filter(p=>finite(p.x)&&finite(p.y));if(!all.length)return null;
+ const width=580,height=240,pad={left:61,right:17,top:15,bottom:43};const pw=width-pad.left-pad.right,ph=height-pad.top-pad.bottom;
+ let minX=Math.min(...all.map(p=>p.x)),maxX=Math.max(...all.map(p=>p.x)),minY=Math.min(...all.map(p=>p.y)),maxY=Math.max(...all.map(p=>p.y));
+ if(minX===maxX){minX-=1;maxX+=1}if(minY===maxY){minY-=1;maxY+=1}
+ if(sameScale){const scale=Math.max((maxX-minX)/pw,(maxY-minY)/ph);const cx=(minX+maxX)/2,cy=(minY+maxY)/2;minX=cx-pw*scale/2;maxX=cx+pw*scale/2;minY=cy-ph*scale/2;maxY=cy+ph*scale/2}
+ const fx=(x:number)=>pad.left+pw*(x-minX)/(maxX-minX),fy=(y:number)=>pad.top+ph*(maxY-y)/(maxY-minY);
+ return <section className="research-plot"><h3>{title}</h3><svg role="img" aria-label={title} viewBox={`0 0 ${width} ${height}`}>
+ {Array.from({length:5},(_,i)=>{const t=i/4,xx=pad.left+t*pw,yy=pad.top+t*ph;return <g key={i}><line x1={xx} x2={xx} y1={pad.top} y2={pad.top+ph} className="plot-grid"/><line y1={yy} y2={yy} x1={pad.left} x2={pad.left+pw} className="plot-grid"/><text x={xx} y={pad.top+ph+16} className="plot-tick" textAnchor="middle">{val(Number((minX+t*(maxX-minX)).toPrecision(4)))}</text><text x={pad.left-6} y={yy+3} className="plot-tick" textAnchor="end">{val(Number((maxY-t*(maxY-minY)).toPrecision(4)))}</text></g>})}
+ {series.map((s,i)=>{const p=s.points.filter(v=>finite(v.x)&&finite(v.y));return scatter?<g key={i}>{p.map((v,j)=><circle key={j} cx={fx(v.x)} cy={fy(v.y)} r="1.7" fill={s.color} opacity=".63"/>)}</g>:<path key={i} d={p.map((v,j)=>`${j?'L':'M'}${fx(v.x)},${fy(v.y)}`).join(' ')} fill="none" stroke={s.color} strokeWidth="1.8"/>})}
+ <text x={pad.left+pw/2} y={height-5} textAnchor="middle" className="plot-tick">{xLabel}</text><text transform={`translate(13 ${pad.top+ph/2}) rotate(-90)`} textAnchor="middle" className="plot-tick">{yLabel}</text></svg>
+ <div className="research-legend">{series.filter(s=>s.points.length).map((s,i)=><span key={i}><i style={{background:s.color}}/>{s.label}</span>)}</div></section>
+}
+function EvidencePlots({run}:{run:Evidence}){
+ const trace=rowsAsObjects(run.trace),cloud=rowsAsObjects(run.point_cloud),action=run.action;
+ const plots:React.ReactNode[]=[];
+ if(cloud.length){const grouped=new Map<string,{x:number;y:number}[]>();for(const p of cloud){const x=p.x??p.column_1,y=p.y??p.column_2;if(!finite(x)||!finite(y))continue;const label=p.label??'Point';if(!grouped.has(label))grouped.set(label,[]);grouped.get(label)!.push({x,y})}
+ // The raw points remain downloadable; bounded display sampling protects the UI.
+ const series=Array.from(grouped).map(([label,points],i)=>({label:String(label),color:label==='detected'?palette[0]:label==='background'?'#889aab':palette[i%palette.length],points:points.filter((_,i)=>i%Math.max(1,Math.ceil(points.length/2500))===0)}));
+ plots.push(<EvidencePlot key="cloud" title="Observed point cloud · XY projection" xLabel="X (m)" yLabel="Y (m)" series={series} scatter sameScale/>);}
+ if(trace.length){const xField=action==='tracking'?'time_s':action==='ml-beam'?'case':['single-beam','liu2024'].includes(action)?'angle_deg':action==='phase-compare'?'bits':'x';
+ const make=(key:string,label:string,i:number):Series=>({label,color:palette[i%palette.length],points:trace.map((r,j)=>({x:r[xField]??r.x??r.frame??j,y:r[key]})).filter(p=>finite(p.x)&&finite(p.y))});
+ const snr=action==='tracking'?[make('estimated_snr_dB','Adaptive',0),make('static_snr_dB','Static',1),make('ideal_snr_dB','Ideal',2)]:action==='ml-beam'?[make('ml_snr_dB','Learned',0),make('geometry_snr_dB','Geometric',1),make('oracle_snr_dB','Oracle',2)]:[];
+ if(snr.some(s=>s.points.length))plots.push(<EvidencePlot key="snr" title="Beamforming comparison" xLabel={action==='tracking'?'Time (s)':'Held-out case'} yLabel="SNR (dB)" series={snr}/>);
+ else if(action==='single-beam'&&trace.some(r=>finite(r.ideal_dB)||finite(r.quantized_dB))){const series=[make('ideal_dB','Ideal phase',0),make('quantized_dB','Quantized phase',1)];plots.push(<EvidencePlot key="pattern" title="Normalized planar array response" xLabel="Azimuth (°)" yLabel="Normalized response (dB)" series={series}/>);}
+ else if(action==='phase-compare'&&trace.some(r=>finite(r.quant_loss_dB))){plots.push(<EvidencePlot key="phaseLoss" title="Quantization loss by phase resolution" xLabel="Phase bits" yLabel="Loss (dB)" series={[make('quant_loss_dB','Quantization loss',0)]}/>);plots.push(<EvidencePlot key="phaseSNR" title="SNR by phase resolution" xLabel="Phase bits" yLabel="SNR (dB)" series={[make('snr_dB','SNR',1)]}/>);}
+ else if(action==='liu2024'&&trace.some(r=>finite(r.power_db))){plots.push(<EvidencePlot key="liu" title="Far-field array response · ideal model" xLabel="Angle (°)" yLabel="Power (dB)" series={[make('power_db','Traditional',0),make('random_power_db','Random-map codeword',1),make('mf_power_db','Majority-fused codeword',2)]}/>);}
+ else if(action==='vordonis2025'&&trace.some(r=>finite(r.y))){plots.push(<EvidencePlot key="vordonis" title="Normalized array factor · ideal model" xLabel="Angle (°)" yLabel="Normalized response (dB)" series={[make('y','Column-row scan',0),make('continuous_y','Continuous focusing',1),make('nearest_binary_y','Nearest binary',2)]}/>);}
+ else {const series=make('y',actionLabel(action),0);if(series.points.length)plots.push(<EvidencePlot key="trace" title={action==='cooperative'?'Relative phase sweep':action==='multi-select'?'Candidate RIS ranking':action==='single-beam'?'Array response':action==='phase-compare'?'Phase quantization comparison':'Simulation trace'} xLabel={action==='cooperative'||action==='single-beam'?'Angle (°)':action==='multi-select'?'Rank':action==='phase-compare'?'Bits':'Index / input'} yLabel={action==='cooperative'?'Gain (dB)':action==='multi-select'?'SNR (dB)':action==='single-beam'?'Response (dB)':'Model output'} series={[series]}/>)}
+ if(action==='tracking'){const position=(x:string,y:string,label:string,i:number):Series=>({label,color:palette[i],points:trace.map(r=>({x:r[x],y:r[y]})).filter(p=>finite(p.x)&&finite(p.y))});const series=[position('true_x_m','true_y_m','Ground truth (evaluation only)',1),position('estimated_x_m','estimated_y_m','Estimated position',0)];if(series.some(s=>s.points.length))plots.push(<EvidencePlot key="trajectory" title="Position tracking" xLabel="X (m)" yLabel="Y (m)" series={series} sameScale/>)}
+ }
+ return plots.length?<div className="research-plots">{plots}</div>:null
+}
+export function ResearchResults({template,project,report,run,busy,onOpen,onRun,onValidate}:{template:ReferenceTemplate|null;project:Project;report:ValidationReport|null;run:Evidence|null;busy:boolean;onOpen:()=>void;onRun:()=>void;onValidate:()=>void}){
+ const checks=report?.checks??[];
+ const warnings=Array.from(new Set([...strList(run?.warnings),...strList(report?.warnings)]));
+ const metrics=Object.entries(run?.result??{}).filter(([,v])=>v===null||['string','number','boolean'].includes(typeof v));
+ const slug=(template?.id??run?.action??'waveflow').replace(/[^a-zA-Z0-9_-]/g,'-');
+ const rows=run?.rows??run?.result?.rows;
+ const hasRun=!!run;
+ const hasArtifacts=!!run?.artifacts;
+ return <div className="research-view">
+  <div className="research-heading"><div className="research-icon"><FlaskConical size={21}/></div><div><div className="reference-kicker">REFERENCE &amp; VALIDATION WORKSPACE</div><h2>{template?.title??(run?actionLabel(run.action):'Research results')}</h2><p>{template?.description??'Inspect reproducible evidence, formulas, and experimental results.'}</p></div><button className="research-button" onClick={onOpen}><BookOpen size={15}/> Templates</button></div>
+  {template&&<div className="research-actions"><div><span className={'reference-badge '+(report?(report.passed?'pass':'fail'):'pending')}>{report?(report.passed?'PASS':'FAIL'):'NOT VALIDATED'}</span><span className="reference-hint">{report?report.modified?'Edited copy · original reference criteria':'Original reference configuration':'Run the reference check to compare measured values.'}</span></div></div>}
+  {report&&<section className="research-section validation-section"><div className="research-section-title"><h3><ClipboardCheck size={16}/> Validation report</h3><span>{checks.filter(checkPass).length} / {checks.length} criteria passed</span></div>{report.modified&&<p className="edited-reference-note"><CircleAlert size={15}/> An edited copy was evaluated against the original reference. Passing checks does not establish general physical validity.</p>}<CheckTable checks={checks} observed/></section>}
+  {!hasRun&&!report&&template&&<section className="research-section"><div className="research-section-title"><h3>Reference criteria</h3><span>Expected only</span></div><CheckTable checks={template.checks}/></section>}
+  {!template&&!hasRun&&<section className="research-start"><BookOpen size={34}/><h3>Load a reference experiment</h3><p>Select a packaged template to inspect reproducible inputs, sources, expected results and tolerances.</p><button className="research-button reference-primary" onClick={onOpen}>Browse templates</button></section>}
+  {run&&<><section className="research-section"><div className="research-section-title"><h3><ActivityIcon/> Simulation outputs</h3><span>{actionLabel(run.action)}</span></div><div className="research-metrics">{metrics.map(([k,v])=><div key={k}><span>{k.replaceAll('_',' ')}</span><b>{val(v)}</b></div>)}</div></section><EvidencePlots run={run}/>{run.phases&&<section className="research-section research-phase"><h3>RIS phase matrix</h3><PhaseGrid phases={run.phases}/></section>}<EvidenceRows rows={rows}/>{!rows&&run.trace&&<EvidenceRows rows={run.trace} title="Trace samples"/>}</>}
+  {(warnings.length||strList(template?.limitations).length||displayedSources(template).length)>0&&<section className="research-section evidence-notes"><h3>Reproducibility notes</h3>{displayedSources(template).length>0&&<><b>Source</b><div className="reference-sources">{sources(displayedSources(template))}</div></>}{(strList(template?.limitations).length||warnings.length)>0&&<><b>Assumptions &amp; limitations</b><ul className="reference-limitations">{[...strList(template?.limitations),...warnings].filter((v,i,a)=>a.indexOf(v)===i).map((w,i)=><li key={i}>{w}</li>)}</ul></>}</section>}
+  {hasRun&&<section className="research-section evidence-exports"><div className="research-section-title"><h3><Download size={16}/> Reproduce or export</h3><span>Full precision in exported files</span></div><button className="research-button reference-primary" onClick={()=>saveFile(slug+'-evidence.json',JSON.stringify({template,project,report,run},null,2))}><Download size={14}/> Evidence JSON</button>{report&&<button className="research-button" onClick={()=>exportCSV(slug+'-validation.csv',checks)}><Download size={14}/> Validation CSV</button>}{rowsAsObjects(rows).length>0&&<button className="research-button" onClick={()=>exportCSV(slug+'-results.csv',rows)}><Download size={14}/> Results CSV</button>}{Array.isArray(run.trace)&&run.trace.length>0&&<button className="research-button" onClick={()=>exportCSV(slug+'-trace.csv',run.trace)}><Download size={14}/> Trace CSV</button>}{Array.isArray(run.point_cloud)&&run.point_cloud.length>0&&<button className="research-button" onClick={()=>exportCSV(slug+'-point-cloud.csv',run.point_cloud)}><Download size={14}/> Point cloud CSV</button>}{hasArtifacts&&<button className="research-button" onClick={()=>saveFile(slug+'-artifacts.json',JSON.stringify(run.artifacts,null,2))}><Download size={14}/> Model &amp; dataset artifacts</button>}<p className="reference-hint">The evidence bundle contains the exact project, reference, and returned outputs. Export the project separately from the toolbar to reload it in Studio.</p></section>}
+ </div>
+}
+function ActivityIcon(){return <CheckCircle2 size={16}/>}

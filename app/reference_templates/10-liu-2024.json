@@ -1,0 +1,201 @@
+{
+  "id": "10-liu-2024",
+  "template_version": 1,
+  "title": "Liu 2024 — quantization beams and codebooks",
+  "description": "Reproduce analytical and numerical quantization beam angles, Fig. 4 sweep, and map-fusion codebook construction.",
+  "kind": "Published model",
+  "action": "liu2024",
+  "source": "Yihong Liu, Xingyu Gao and Jie Zhang (2024), DOI 10.1109/LWC.2024.3388273, Fig. 2 and Fig. 4; repository PDF examples/script/content.pdf.",
+  "source_url": "https://doi.org/10.1109/LWC.2024.3388273",
+  "limitations": [
+    "Uses the repository's examples/script/content.pdf.",
+    "The schematic tile is a visual proxy only: computation uses a fixed 1×256 ULA, 30 GHz, half-wavelength spacing and angles measured from the array axis. Geometry edits do not change the published ULA model; liuSeed changes the randomized baseline.",
+    "Map-fusion improvement is an illustrative seeded numerical result, not reproduction of absolute measured capacity."
+  ],
+  "project": {
+    "version": 1,
+    "name": "Liu 2024 — 256-element ULA",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 6.92820323027551,
+        "y": 4,
+        "z": 0,
+        "dx": 35,
+        "dy": 120,
+        "params": {
+          "freqGHz": 30,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 285,
+        "dy": 120,
+        "params": {
+          "freqGHz": 30,
+          "arraySize": 16,
+          "bits": 1,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": -5,
+        "y": 8.660254037844386,
+        "z": 0,
+        "dx": 540,
+        "dy": 120,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 30,
+      "liuSeed": 42
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "analytic_quant_angle_deg",
+      "path": "result.analytic_quant_angle_deg",
+      "description": "Fig. 2 analytical quantization lobe",
+      "expected": 39.829,
+      "tolerance": 0.002,
+      "unit": "deg",
+      "formula": "Article Fig. 2 analytical angle; printed precision",
+      "operator": "eq"
+    },
+    {
+      "id": "numerical_quant_angle_deg",
+      "path": "result.numerical_quant_angle_deg",
+      "description": "Fig. 2 numerical quantization lobe",
+      "expected": 39.833,
+      "tolerance": 0.01,
+      "unit": "deg",
+      "formula": "Article Fig. 2 simulated angle",
+      "operator": "eq"
+    },
+    {
+      "id": "main_beam_angle_deg",
+      "path": "result.main_beam_angle_deg",
+      "description": "Desired main beam",
+      "expected": 120,
+      "tolerance": 0.15,
+      "unit": "deg",
+      "formula": "Article Fig. 2 target",
+      "operator": "eq"
+    },
+    {
+      "id": "max_fig4_error_deg",
+      "path": "result.max_fig4_error_deg",
+      "description": "Fig. 4 maximum analytical/numerical error",
+      "expected": 0.15,
+      "tolerance": 0,
+      "unit": "deg",
+      "formula": "Paper reports discrepancy below 0.15°",
+      "operator": "max"
+    },
+    {
+      "id": "binary_phase_state_count",
+      "path": "result.binary_phase_state_count",
+      "description": "Binary phase-state count",
+      "expected": 2,
+      "tolerance": 0,
+      "unit": "states",
+      "formula": "1-bit phase states",
+      "operator": "eq"
+    },
+    {
+      "id": "specular_beam_angle_deg",
+      "path": "result.specular_beam_angle_deg",
+      "description": "Specular direction",
+      "expected": 150,
+      "tolerance": 0.15,
+      "unit": "deg",
+      "formula": "180° − 30°",
+      "operator": "eq"
+    },
+    {
+      "id": "specular_strong_peak_count",
+      "path": "result.specular_strong_peak_count",
+      "description": "Specular strong beam count",
+      "expected": 1,
+      "tolerance": 0,
+      "unit": "peaks",
+      "formula": "Single beam at specular angle",
+      "operator": "eq"
+    },
+    {
+      "id": "mf_codeword_count",
+      "path": "result.mf_codeword_count",
+      "description": "Map-fusion codeword count",
+      "expected": 5,
+      "tolerance": 0,
+      "unit": "codewords",
+      "formula": "Five target directions in example",
+      "operator": "eq"
+    },
+    {
+      "id": "mf_phase_violation_count",
+      "path": "result.mf_phase_violation_count",
+      "description": "Invalid map-fusion phases",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "elements",
+      "formula": "Every element remains binary prephased",
+      "operator": "eq"
+    },
+    {
+      "id": "mf_map_mismatch_count",
+      "path": "result.mf_map_mismatch_count",
+      "description": "Map-fusion parity mismatches",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "elements",
+      "formula": "Binary XOR equivalence",
+      "operator": "eq"
+    }
+  ]
+}

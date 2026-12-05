@@ -36,6 +36,10 @@ signal [AP RIS UE]             Show selected link metrics (alias: connect)
 waveform [AP RIS UE]           Run OFDM analysis
 cascade                        Analyze wired RF cascade
 validate                       Validate topology using WaveFlow
+single-beam / phase-compare / simris-reference    Research calculations
+multi-select / cooperative                        Multi-RIS reference models
+lidar / tracking / ml-beam                         Synthetic sensor experiments
+paper / liu2024 / vordonis2025                     Published calculation replay
 This CLI does not execute OS commands, read arbitrary files, or modify the project."""
 
 
@@ -389,8 +393,29 @@ def run_project(data):
     action = data.get("action")
     if not isinstance(action, str) or action not in {
         "connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
+        "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025",
     }:
         raise ValidationError("Unsupported Studio action")
+    # Research actions are additive adapters; their nested native link calls
+    # use the existing validation, seed lock and engine selection.
+    if action in {"single-beam", "phase-compare", "simris-reference"}:
+        from app.studio_references import run_reference
+        return run_reference(action, data, run_project)
+    if action in {"multi-select", "cooperative"}:
+        from app.studio_multiris import run_multiris
+        return run_multiris(action, data, run_project)
+    if action in {"lidar", "tracking", "ml-beam"}:
+        from app.studio_sensing import run_sensing
+        return run_sensing(action, data, run_project)
+    if action == "liu2024":
+        from app.studio_liu2024 import run_quantization_paper
+        return run_quantization_paper(data)
+    if action == "vordonis2025":
+        from app.studio_vordonis2025 import run_aoa_paper
+        return run_aoa_paper(data)
+    if action == "paper":
+        from app.studio_paper import run_paper
+        return run_paper(data)
     options = _options(settings)
     with _seeded(options["seed"]):
         if action == "cascade":
@@ -461,12 +486,13 @@ def _cli(data):
         lines.extend(f"{n['name']} [{n['type']}] @ ({n['x']:g}, {n['y']:g}, {n['z']:g}) m" for n in nodes)
         return {"output": "\n".join(lines)}
     name = {"signal": "connect", "find_paths": "paths"}.get(name, name)
-    if name not in {"connect", "direct", "sweep", "paths", "waveform", "validate", "cascade"}:
+    if name not in {"connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
+                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025"}:
         raise ValidationError("Unsupported command. Type help for the safe Studio command list.")
     run_data = {**data, "action": name,
                 "selection": dict(_mapping(data.get("selection", {}), "Selection")),
                 "settings": dict(_mapping(data.get("settings", {}), "Settings"))}
-    if name in ("validate", "cascade"):
+    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025"):
         valid_lengths = {0}
         kinds = []
     elif name in ("direct", "paths"):
@@ -519,3 +545,24 @@ def api_run():
 @bp.route("/cli", methods=["POST"])
 def api_cli():
     return _execute(_cli)
+
+
+@bp.route("/templates", methods=["GET"])
+def api_templates():
+    from app.studio_templates import list_templates
+    return jsonify({"templates": list_templates()})
+
+
+@bp.route("/templates/<template_id>", methods=["GET"])
+def api_template(template_id):
+    from app.studio_templates import get_template
+    try:
+        return jsonify({"template": get_template(template_id)})
+    except ValidationError as exc:
+        return jsonify(error=str(exc)), 404
+
+
+@bp.route("/templates/validate", methods=["POST"])
+def api_validate_template():
+    from app.studio_templates import validate_template
+    return _execute(lambda data: validate_template(data, run_project))
