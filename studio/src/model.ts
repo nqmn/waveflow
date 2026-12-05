@@ -1,11 +1,11 @@
 export type Domain = 'rf' | 'sensor' | 'ml' | 'control';
 export type Port = { id: string; label: string; domain: Domain; dir: 'in'|'out' };
-export type Kind = 'ap'|'ris'|'ue'|'wall'|'rf-source'|'amp'|'filter'|'attenuator'|'rf-receiver'|'lidar'|'camera'|'radar'|'human'|'features'|'ml'|'controller'|'data-input'|'dataset-generator'|'ml-predictor'|'prediction-output';
+export type Kind = 'ap'|'ris'|'ue'|'wall'|'rf-source'|'amp'|'filter'|'attenuator'|'rf-receiver'|'lidar'|'camera'|'radar'|'human'|'features'|'ml'|'controller'|'data-input'|'dataset-generator'|'ml-predictor'|'prediction-output'|'beam-sweep'|'codebook'|'phase-controller'|'rf-metrics'|'waveform-analysis'|'path-selection';
 export type Params = Record<string, string|number|boolean>;
 export interface Component { id:string; type:Kind; name:string; x:number; y:number; z:number; dx:number; dy:number; params:Params }
 export interface Link { id:string; source:string; target:string; sourceHandle:string; targetHandle:string }
 export interface Selection {ap:string;ris:string;ue:string}
-export interface Project { version:1; name:string; nodes:Component[]; edges:Link[]; settings:Settings; selection?:Selection; referenceTemplateId?:string; dataset?:Record<string,unknown>; predictor_model?:PredictorArtifact }
+export interface Project { version:1; name:string; nodes:Component[]; edges:Link[]; settings:Settings; selection?:Selection; referenceTemplateId?:string; dataset?:Record<string,unknown>; predictor_model?:PredictorArtifact; predictor_models?:Record<string,PredictorArtifact>; datasets?:Record<string,MLDataset> }
 export type MLTask='classification'|'regression';
 export const ML_ALGORITHMS=['decision-tree','random-forest','logistic','ridge','knn','mlp'] as const;
 export type MLAlgorithm=typeof ML_ALGORITHMS[number];
@@ -116,17 +116,23 @@ export const CATALOG:Entry[]=[
  {type:'amp',label:'Amplifier / LNA',group:'RF chain',initials:'AMP',description:'Gain and noise figure',params:{gainDb:15,noiseFigureDb:2},ports:[input('rf','RF in'),output('rf','RF out')]},
  {type:'filter',label:'RF Filter',group:'RF chain',initials:'BPF',description:'Frequency-independent example stage',params:{gainDb:-2,noiseFigureDb:2},ports:[input('rf','RF in'),output('rf','RF out')]},
  {type:'attenuator',label:'Attenuator',group:'RF chain',initials:'ATT',description:'Passive loss stage',params:{gainDb:-3,noiseFigureDb:3},ports:[input('rf','RF in'),output('rf','RF out')]},
- {type:'rf-receiver',label:'RF Receiver',group:'RF chain',initials:'RX',description:'Cascade termination',params:{},ports:[input('rf','RF in')]},
- {type:'lidar',label:'LiDAR input',group:'Sensor & AI',initials:'LID',description:'Synthetic / imported LiDAR point clouds',params:{range:20,scanRate:10},ports:[output('sensor','Points')]},
- {type:'camera',label:'Camera input',group:'Sensor & AI',initials:'CAM',description:'Planned RGB / depth sensor',params:{fps:30},ports:[output('sensor','Frames')],planned:true},
- {type:'radar',label:'Radar input',group:'Sensor & AI',initials:'RAD',description:'Ideal range / Doppler in ISAC reference',params:{range:30},ports:[output('sensor','Returns')]},
- {type:'data-input',label:'Dataset input (CSV)',group:'Sensor & AI',initials:'DATA',description:'Local tabular data for a predictor',params:{},ports:[output('sensor','Rows')]},
- {type:'dataset-generator',label:'Dataset Generator',group:'Sensor & AI',initials:'GEN',description:'Canvas RF, temporal CSI or native CLI data',params:{mode:'ris-aware',samples:100,seed:42,...CANVAS_DATASET_DEFAULTS,...CSI_DATASET_DEFAULTS,distanceMin:5,distanceMax:7,maxDeflection:180,xMin:0,xMax:20,yMin:0,yMax:20,zMin:.5,zMax:3,binsX:13,binsY:13,binsZ:3,txPower:20,apGain:3,ueGain:3,bandwidthMHz:20,noiseFigure:6,frequencyGHz:5.8,risElements:16,phaseBits:2,scanStep:5,scenario:1,apX:8,apY:10,apZ:.5,risX:15,risY:10,risZ:0},ports:[output('sensor','Rows')]},
+ {type:'rf-receiver',label:'RF Receiver',group:'RF chain',initials:'RX',description:'Cascade termination & measurements',params:{},ports:[input('rf','RF in'),output('sensor','Metrics')]},
+ {type:'lidar',label:'LiDAR input',group:'Sensor & AI',initials:'LID',description:'Synthetic or replayed point-cloud observations',params:{mode:'synthetic',target:'',range:20,scanRate:10,noiseStd:0.025,groundZ:0,association:'unassociated',featurePrefix:'',replayJson:''},ports:[output('sensor','Points')]},
+ {type:'camera',label:'Camera input',group:'Sensor & AI',initials:'CAM',description:'Synthetic or replayed bearing observations (not RGB)',params:{mode:'synthetic',target:'',range:20,fps:30,yawDeg:0,pitchDeg:0,horizontalFovDeg:90,verticalFovDeg:60,bearingStdDeg:0.5,featurePrefix:'',replayJson:''},ports:[output('sensor','Bearing')]},
+ {type:'radar',label:'Radar input',group:'Sensor & AI',initials:'RAD',description:'Synthetic or replayed range / Doppler',params:{mode:'synthetic',target:'',range:30,freqGHz:77,targetVelocityX:0,targetVelocityY:0,targetVelocityZ:0,rangeStd:0.02,radialVelocityStd:0.02,featurePrefix:'',replayJson:''},ports:[output('sensor','Returns')]},
+ {type:'data-input',label:'Dataset input (CSV)',group:'Sensor & AI',initials:'DATA',description:'Local tabular data for a predictor',params:{datasetKey:''},ports:[output('sensor','Rows')]},
+ {type:'dataset-generator',label:'Dataset Generator',group:'Sensor & AI',initials:'GEN',description:'Canvas RF, temporal CSI or native CLI data',params:{mode:'ris-aware',samples:100,output:'windowed',apId:'',risId:'',ueId:'',lidarId:'',seed:42,...CANVAS_DATASET_DEFAULTS,...CSI_DATASET_DEFAULTS,distanceMin:5,distanceMax:7,maxDeflection:180,xMin:0,xMax:20,yMin:0,yMax:20,zMin:.5,zMax:3,binsX:13,binsY:13,binsZ:3,txPower:20,apGain:3,ueGain:3,bandwidthMHz:20,noiseFigure:6,frequencyGHz:5.8,risElements:16,phaseBits:2,scanStep:5,scenario:1,apX:8,apY:10,apZ:.5,risX:15,risY:10,risZ:0},ports:[output('sensor','Rows')]},
  {type:'features',label:'Preprocessing',group:'Sensor & AI',initials:'FX',description:'Train-only scaling / reference features',params:{method:'standardize'},ports:[input('sensor','Sensor'),output('ml','Features')]},
- {type:'ml',label:'Reference ML inference',group:'Sensor & AI',initials:'ML',description:'Template-specific ML estimator',params:{model:'reference'},ports:[input('ml','Features'),output('control','Estimate')]},
- {type:'ml-predictor',label:'ML Predictor',group:'Sensor & AI',initials:'MLP',description:'Train or run a frozen tabular model',params:{algorithm:'decision-tree',task:'classification',features:'range_m,azimuth_deg',targets:'beam_index',groupColumn:'',splitMode:'auto',testFraction:.25,seed:42},ports:[input('ml','Features'),output('control','Prediction')]},
+ {type:'ml',label:'Reference ML inference',group:'Sensor & AI',initials:'ML',description:'Synthetic LiDAR detector or explicit geometric prior',params:{model:'synthetic-lidar-detector'},ports:[input('ml','Features'),output('control','Estimate')]},
+ {type:'ml-predictor',label:'ML Predictor',group:'Sensor & AI',initials:'MLP',description:'Train or run a frozen tabular model',params:{mode:'auto',algorithm:'decision-tree',task:'classification',features:'range_m,azimuth_deg',targets:'beam_index',groupColumn:'',splitMode:'auto',testFraction:.25,seed:42},ports:[input('ml','Features'),output('control','Prediction')]},
  {type:'prediction-output',label:'Prediction output',group:'Sensor & AI',initials:'OUT',description:'Inspect / export predicted values',params:{},ports:[input('control','Prediction')]},
- {type:'controller',label:'Beam controller',group:'Sensor & AI',initials:'CTL',description:'Adaptive beam control',params:{policy:'adaptive',predictionRow:0,target:''},ports:[input('control','Estimate'),output('control','Phase')]}
+ {type:'controller',label:'Beam controller',group:'Sensor & AI',initials:'CTL',description:'Convert a typed estimate into a beam command',params:{policy:'position-azimuth',predictionRow:0,target:'',risId:''},ports:[input('control','Estimate'),output('control','Phase')]},
+ {type:'beam-sweep',label:'Beam sweep',group:'RF analysis & control',initials:'SWP',description:'Native sweep for selected wireless path',params:{ap:'',ris:'',ue:'',algorithm:'coarse-fine',fov:60,step:10},ports:[output('control','Beam command')]},
+ {type:'codebook',label:'Azimuth codebook',group:'RF analysis & control',initials:'CB',description:'Generate candidate absolute azimuths',params:{startDeg:-90,stopDeg:90,stepDeg:15},ports:[output('control','Angles')]},
+ {type:'phase-controller',label:'Phase controller',group:'RF analysis & control',initials:'PH',description:'Configure or select an absolute steering angle',params:{mode:'azimuth',azimuthDeg:0,elevationDeg:0,beamIndex:0,predictionRow:0,target:''},ports:[input('control','Estimate / codebook'),output('control','Beam command')]},
+ {type:'rf-metrics',label:'RF metric capture',group:'RF analysis & control',initials:'MET',description:'Collect native measurements as tabular rows',params:{columns:''},ports:[input('sensor','Metrics'),output('sensor','Rows')]},
+ {type:'waveform-analysis',label:'Waveform analysis',group:'RF analysis & control',initials:'OFDM',description:'Native OFDM evaluation on selected path',params:{ap:'',ris:'',ue:''},ports:[output('sensor','Measurements')]},
+ {type:'path-selection',label:'Path selection',group:'RF analysis & control',initials:'PATH',description:'Native wireless path estimator',params:{ap:'',ue:'',algorithm:'dijkstra'},ports:[output('sensor','Paths')]}
 ];
 export const catalog=(k:Kind)=>CATALOG.find(e=>e.type===k)!;
 export const settings:Settings={engine:'lightris',seed:42,sweepAlgorithm:'coarse-fine',fov:60,step:10,pathAlgorithm:'dijkstra',environment:'indoor',scenario:1,frequencyGHz:5.8};
@@ -135,7 +141,36 @@ export function makeLink(source:string,target:string,sourceHandle='rf-out',targe
 export const blank=():Project=>({version:1,name:'Untitled project',nodes:[],edges:[],settings:{...settings}});
 export function preset(key:string):Project{
  const p=blank();
- if(key==='csi-dataset'){
+ if(key==='component-graph'){
+ p.name='Component graph · RF steering';
+ p.nodes=[
+  createComponent('codebook','CB1',0,0,30,30,{startDeg:0,stopDeg:90,stepDeg:15}),
+  createComponent('phase-controller','PH1',0,0,255,30,{mode:'codebook',beamIndex:4}),
+  createComponent('ap','AP1',0,2,30,180),
+  createComponent('ris','RIS1',5,2,475,180),
+  createComponent('ue','UE1',8,8,700,180),
+  createComponent('rf-metrics','MET1',0,0,925,180)
+ ];
+ p.edges=[makeLink('CB1','PH1','control-out','control-in'),makeLink('PH1','RIS1','control-out','control-in'),makeLink('AP1','RIS1'),makeLink('RIS1','UE1'),makeLink('UE1','MET1','sensor-out','sensor-in')];
+ p.selection={ap:'AP1',ris:'RIS1',ue:'UE1'};
+ }else if(key==='sensor-graph'){
+ p.name='Component graph · LiDAR-assisted steering';
+ p.nodes=[
+  {...createComponent('human','Human1',8,8,30,0),z:0},
+  {...createComponent('lidar','LID1',5,2,30,135,{association:'known-target',target:'Human1'}),z:1.2},
+  {...createComponent('radar','RAD1',5,2,30,270,{target:'Human1'}),z:1.2},
+  {...createComponent('camera','CAM1',5,2,30,405,{target:'Human1',yawDeg:60}),z:1.2},
+  createComponent('features','FEAT1',0,0,255,135,{method:'none'}),
+  createComponent('ml','ML1',0,0,480,135,{model:'geometric-lidar-prior'}),
+  createComponent('controller','CTL1',0,0,705,135,{policy:'position-azimuth'}),
+  createComponent('ap','AP1',0,2,480,350),
+  createComponent('ris','RIS1',5,2,930,350),
+  createComponent('ue','UE1',8,8,1155,350),
+  createComponent('rf-metrics','MET1',0,0,1380,350)
+ ];
+ p.edges=[...['LID1','RAD1','CAM1'].map(n=>makeLink(n,'FEAT1','sensor-out','sensor-in')),makeLink('FEAT1','ML1','ml-out','ml-in'),makeLink('ML1','CTL1','control-out','control-in'),makeLink('CTL1','RIS1','control-out','control-in'),makeLink('AP1','RIS1'),makeLink('RIS1','UE1'),makeLink('UE1','MET1','sensor-out','sensor-in')];
+ p.selection={ap:'AP1',ris:'RIS1',ue:'UE1'};
+ }else if(key==='csi-dataset'){
  p.name='Temporal CSI forecasting & ML';
  p.settings={...p.settings,engine:'simris',frequencyGHz:28};
  const features=Array.from({length:4},(_,i)=>['lag'+i+'_ris1_re','lag'+i+'_ris1_im']).flat();
@@ -200,10 +235,10 @@ export function validConnection(p:Project,c:{source?:string|null;target?:string|
  const inp=catalog(b.type).ports.find(port=>port.id===c.targetHandle&&port.dir==='in');
  if(!out||!inp||out.domain!==inp.domain)return false;
  if(p.edges.some(e=>e.id!==exclude&&e.source===c.source&&e.target===c.target&&e.sourceHandle===c.sourceHandle&&e.targetHandle===c.targetHandle))return false;
- if(out.domain==='rf'){
- const visit=(id:string,seen:Set<string>):boolean=>{if(id===c.source)return true;if(seen.has(id))return false;seen.add(id);return p.edges.filter(e=>e.id!==exclude&&e.source===id&&e.sourceHandle==='rf-out').some(e=>visit(e.target,seen))};
+ const multiple=(b.type==='ue'&&inp.id==='rf-in')||(b.type==='features'&&inp.id==='sensor-in')||(b.type==='rf-metrics'&&inp.id==='sensor-in');
+ if(!multiple&&p.edges.some(e=>e.id!==exclude&&e.target===c.target&&e.targetHandle===c.targetHandle))return false;
+ const visit=(id:string,seen:Set<string>):boolean=>{if(id===c.source)return true;if(seen.has(id))return false;seen.add(id);return p.edges.filter(e=>e.id!==exclude&&e.source===id).some(e=>visit(e.target,seen))};
  if(visit(c.target,new Set()))return false;
- }
  return true;
 }
 export function parseProject(value:unknown):Project{
@@ -218,6 +253,14 @@ export function parseProject(value:unknown):Project{
  if(v.selection!==undefined){const sel=v.selection;if(!sel||typeof sel!=='object'||!['ap','ris','ue'].every(k=>typeof sel[k as keyof Selection]==='string'))throw Error('Invalid endpoint selection.');project.selection={ap:sel.ap,ris:sel.ris,ue:sel.ue};}
  if(v.dataset!==undefined){if(!v.dataset||typeof v.dataset!=='object'||Array.isArray(v.dataset)||!['waveflow-deepsense-v1','waveflow-jrdb-v1','waveflow-ml-v1'].includes(String(v.dataset.schema)))throw Error('Unsupported dataset schema.');project.dataset=isMLDataset(v.dataset)?parseMLDataset(v.dataset):v.dataset;}
  if(v.predictor_model!==undefined)project.predictor_model=parsePredictorArtifact(v.predictor_model);
+ if(v.predictor_models!==undefined){
+  if(!v.predictor_models||typeof v.predictor_models!=='object'||Array.isArray(v.predictor_models))throw Error('Predictor models must be an object keyed by predictor ID.');
+  project.predictor_models=Object.fromEntries(Object.entries(v.predictor_models).map(([id,model])=>{if(!project.nodes.some(n=>n.id===id&&n.type==='ml-predictor'))throw Error('Per-node model must reference an existing ML Predictor.');return [id,parsePredictorArtifact(model)]}));
+ }
+ if(v.datasets!==undefined){
+  if(!v.datasets||typeof v.datasets!=='object'||Array.isArray(v.datasets)||Object.keys(v.datasets).length>100)throw Error('Graph datasets must be an object with at most 100 entries.');
+  project.datasets=Object.fromEntries(Object.entries(v.datasets).map(([key,data])=>{if(!key.trim()||key.length>128)throw Error('Invalid graph dataset key.');return [key,parseMLDataset(data)]}));
+ }
  const edgeIds=new Set<string>();
  for(const e of v.edges){if(!e||typeof e.id!=='string'||edgeIds.has(e.id)||!validConnection(project,e))throw Error('Invalid or duplicate connection in project.');edgeIds.add(e.id);project.edges.push(e);}
  return project;
