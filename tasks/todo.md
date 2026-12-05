@@ -2945,3 +2945,30 @@ Change budget: research modules, immutable JSON templates, Studio integration an
 - Final Vite build and clean wheel contents checked: all 11 JSON references and current browser assets.
 - Synthetic sensor/ML only; native FOV clipping and orientation limits reported. Published field-trial replay is idealized, not physical validation.
 - Publish target: existing `feat/waveflow-studio-v2.1` only; no main merge or release.
+
+## Task: LiDAR/RIS reference extensions 12–17 (Studio)
+Mode: Standard
+Risk: Medium
+Confidence: Guarded
+Operational risk: Contained / Trivial
+Affected: six standalone research adapters, immutable reference catalog, dataset import/export GUI/API, tests and screenshots.
+Consumers: WaveFlow Studio; no modifications to core RF models or main branch.
+Rollback plan: revert the feature-branch commit.
+Change budget: additive adapters, focused converters, six reference manifests, small shared dispatch/GUI changes, tests and docs.
+[A: Original paper weights and exact samples are not assumed accessible; missing data is reported rather than fabricated. Real data is only claimed for appropriately sourced imported datasets.]
+
+### Steps
+- [x] Inspect sources, existing catalog and data contracts.
+- [x] Implement independent channel replay, GNN, DeepSense, KD, SiGMA, JRDB adapters and conversion paths.
+- [x] Integrate frozen references, explicit dataset-required state, GUI plots and evidence export.
+- [x] Execute adapter/whole-suite and browser regressions; screenshot and document.
+- [x] Prepare final commit for publication exclusively on feat/waveflow-studio-v2.1; verify remote tree and branch after upload.
+
+### Review
+- 693 pytest tests pass (+94 since last feature commit); two pre-existing pytest deprecation warnings.
+- All 17 templates pass real-browser/API smoke, including expected research FAILs (09, 11), missing data (14, 17), explicit analytical-fixture imports and project round-trips.
+- 13 baseline reports PASS, 2 retain paper discrepancies, 2 DATA REQUIRED. New model accuracy is never used as an artificially calibrated paper target.
+- 15 new GUI screenshots plus refreshed library; Vite build and clean wheel contents verified (17 manifests, six adapters and current assets).
+- Synthetic GNN location ablation and data-free KD underperform their controls. These are honest reduced experiments; exact original model/weights/data not replicated.
+- DeepSense and JRDB require registered access; no real dataset or third-party code was copied. The import paths and generated analytical fixtures are tested; measured-data performance remains unvalidated.
+- Feature branch only; no main, tag, release or merge changes.

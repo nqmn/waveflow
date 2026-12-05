@@ -87,7 +87,7 @@ Use Up/Down for command history. The console is a bounded WaveFlow command inter
 
 ![Synthetic LiDAR reference schematic](studio/references/05-lidar-human-schematic.jpg)
 
-Open **Reference templates** for 11 reproducible experiments with fixed expected values, actual results, tolerances and exportable evidence. LiDAR human localization, tracking and ML beam selection run on generated data through specific research actions. Camera and radar are still design-only; arbitrary sensor/control graph execution and real sensor integration are not supported. See the [reference experiment guide](STUDIO_TEMPLATES.md).
+Open **Reference templates** for 17 reproducible experiments with fixed criteria, actual results, tolerances and exportable evidence. LiDAR human localization, tracking and ML beam selection run on generated data through specific research actions; DeepSense and JRDB also support bounded local dataset import. SiGMA includes ideal range/Doppler radar only. Camera remains design-only; arbitrary sensor/control graph execution and live sensor integration are not supported. See the [reference experiment guide](STUDIO_TEMPLATES.md).
 
 ## Development
 

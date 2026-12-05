@@ -215,7 +215,7 @@ write("10-liu-2024","Liu 2024 — quantization beams and codebooks",
 ],["Uses the repository's examples/script/content.pdf.",
    "The schematic tile is a visual proxy only: computation uses a fixed 1×256 ULA, 30 GHz, half-wavelength spacing and angles measured from the array axis. Geometry edits do not change the published ULA model; liuSeed changes the randomized baseline.",
    "Map-fusion improvement is an illustrative seeded numerical result, not reproduction of absolute measured capacity."],
-source="Yihong Liu, Xingyu Gao and Jie Zhang (2024), DOI 10.1109/LWC.2024.3388273, Fig. 2 and Fig. 4; repository PDF examples/script/content.pdf.",
+source="Yihong Liu, Feifei Gao and Lei Zhang (2024), DOI 10.1109/LWC.2024.3388273, Fig. 2 and Fig. 4; repository PDF examples/script/content.pdf.",
 source_url="https://doi.org/10.1109/LWC.2024.3388273")
 
 p=project("Vordonis 2025 — AoA beam sweeping",[
@@ -244,3 +244,192 @@ write("11-vordonis-2025","Vordonis 2025 — AoA field trials",
    "The reported field margin, indoor offline error, and minimization outcome need not agree; differences remain visible."],
 source="Vordonis et al. (2025), arXiv:2502.10671v1, equations 3–6, Algorithm 1 and field-trial results; repository PDF examples/script/content (1).pdf.",
 source_url="https://arxiv.org/abs/2502.10671")
+
+# Nazar et al. (Sensors 2025) source constants; UE coordinates are an explicit
+# geometry fixture, not the authors' 1,000 KITTI detections.
+NAZAR_SOURCE = "Nazar, A.M.; Selim, M.Y.; Qiao, D. (2025). Sensors 25(1),75. DOI 10.3390/s25010075, equations 1–16, 19–24, Tables 1–2."
+NAZAR_URL = "https://doi.org/10.3390/s25010075"
+users = [(3,4,0),(6,8,0),(10,2,1),(8,12,2),(12,5,1)]
+nodes = [ap((100,100,0),(22,80),freq=5.8),ris(xyz=(0,0,0),xy=(260,80),side=10,normal=0)]
+nodes += [node("UE"+str(i+1),"ue",pos,(500+(i%2)*220,35+(i//2)*125),noiseFigureDb=5) for i,pos in enumerate(users)]
+nodes += [node("LID1","lidar",(0,0,0),(22,420),range=40,scanRate=10),
+          node("FEAT1","features",(0,0,0),(240,420),method="User coordinates"),
+          node("ML1","ml",(0,0,0),(460,420),model="Source-derived model"),
+          node("CTL1","controller",(0,0,0),(680,420),policy="Joint beamforming")]
+edges = [link("AP1","RIS1")] + [link("RIS1","UE"+str(i+1)) for i in range(5)]
+edges += [link("LID1","FEAT1","sensor"),link("FEAT1","ML1","ml"),link("ML1","CTL1","control"),link("CTL1","RIS1","control")]
+p = project("Nazar LiDAR–RIS channel equations",nodes,edges,
+            {"nazarSeed":42,"nazarDownlinkDbm":20,"nazarUplinkDbm":5,"nazarNoiseDbm":-100,"nazarRicianK":10,"nazarPilotLength":15})
+write("12-nazar-channel","Nazar 2025 — LiDAR–RIS channel model",
+      "Replay source geometry, path loss, Rician channel, unit-modulus phase, orthogonal pilots and hand-computable multi-user SINR.",
+      "Published model","nazar-channel",p,[
+    check("bs_ris_distance_m","Table 1 BS–RIS distance",math.hypot(100,100),1e-8,"m","√(100² + 100²)"),
+    check("bs_ris_pathloss_db","BS–RIS path loss",30+22*math.log10(math.hypot(100,100)),1e-8,"dB","30+22 log10(d)"),
+    check("ue1_bs_distance_m","Fixture UE1–BS distance",math.hypot(97,96),1e-8,"m","√(97²+96²)"),
+    check("ue1_bs_pathloss_db","Fixture UE1–BS path loss",32.6+36.7*math.log10(math.hypot(97,96)),1e-8,"dB","32.6+36.7 log10(d)"),
+    check("ue1_ris_distance_m","Fixture UE1–RIS distance",5,1e-8,"m","√(3²+4²)"),
+    check("ue1_ris_pathloss_db","Fixture UE1–RIS path loss",30+22*math.log10(5),1e-8,"dB","30+22 log10(d)"),
+    check("rician_los_power_fraction","Rician LOS power fraction",10/11,1e-10,"ratio","K/(K+1)"),
+    check("rician_nlos_power_fraction","Rician NLOS power fraction",1/11,1e-10,"ratio","1/(K+1)"),
+    check("bs_antennas","Table 1 BS antennas",8,0,"antennas","M=8"),
+    check("ris_elements","Table 1 RIS elements",100,0,"elements","N=10×10"),
+    check("user_count","Table 1 users",5,0,"users","U=5"),
+    check("pilot_length","Table 1 pilot slots",15,0,"slots","L=15"),
+    check("pilot_subframes","Pilot subframe count",3,0,"frames","L/U=15/5"),
+    check("spacing_factor","Steering phase spacing factor",1,1e-10,"rad","2πd/λ = 1 (Eqs. 3 and 8)"),
+    check("pilot_orthogonality_error","Pilot orthogonality residual",0,1e-10,"","DFT pilot Gram residual","max"),
+    check("pilot_reconstruction_error","Noiseless pilot reconstruction residual",0,1e-10,"","Despreaded observations minus effective channels","max"),
+    check("tiny_sinr_u1","Independent complex fixture SINR (UE1)",0.07960199004975124,1e-10,"ratio","Direct complex projection / (sum stream interference + noise)"),
+    check("tiny_sinr_u2","Independent complex fixture SINR (UE2)",43.333333333333336,1e-8,"ratio","Direct complex projection / (sum stream interference + noise)"),
+    check("tiny_sum_rate_bps_hz","Independent two-user sum spectral efficiency",math.log2(1+0.07960199004975124)+math.log2(1+43.333333333333336),1e-9,"bit/s/Hz","Σ log2(1+SINR)"),
+],["Published BS/RIS geometry and constants; the five UE positions are an illustrative geometry fixture, not KITTI detections.",
+   "Path-loss dB is converted to linear amplitude; −100 dB noise interpreted as −100 dBm. Eqs. 13–14 stream indexing interpreted consistently per receiver. Only pilot lengths divisible by U are used for orthogonal subframes.",
+   "MRT/channel realization is illustrative; no replication of the paper's trained GNN curves or hardware measurements."],
+source=NAZAR_SOURCE,source_url=NAZAR_URL)
+
+p = deepcopy(p); p["name"]="Nazar multi-user GNN experiment"
+p["settings"].update(gnn_antennas=8,gnn_elements=100,gnn_pilots=15,gnn_epochs=60,
+                     gnn_train_scenes=128,gnn_test_scenes=32,gnn_downlink_dbm=20,gnn_uplink_dbm=5,
+                     gnn_noise_dbm=-100,gnn_location_noise_m=.25,gnn_position_jitter_m=12)
+p["nodes"][-2]["params"]["model"]="Location-aware GNN + no-location ablation"
+# The GNN checks below are invariant/constraint checks, not target paper gains.
+# Filled with exact adapter field names after implementation.
+NAZAR_GNN_PROJECT = p
+
+# No RIS panel in DeepSense's measured V2I beam prediction reference. The
+# graphic is a signal/data workflow, not a claimed measurement-site geometry.
+nodes = [ap((0,0,0),(30,80),freq=60),ue((8,8,0),(550,80)),
+         node("LID1","lidar",(0,0,0),(30,280),range=40,scanRate=10),
+         node("FEAT1","features",(0,0,0),(250,280),method="Measured LiDAR ranges"),
+         node("ML1","ml",(0,0,0),(470,280),model="Beam classifier"),
+         node("CTL1","controller",(0,0,0),(690,280),policy="64-beam ranking")]
+edges=[link("AP1","UE1"),link("LID1","FEAT1","sensor"),link("FEAT1","ML1","ml"),link("ML1","CTL1","control")]
+p=project("DeepSense 6G LiDAR measured beam prediction",nodes,edges,
+          {"frequencyGHz":60},selection={"ap":"AP1","ris":"","ue":"UE1"})
+DEEPSENSE_PROJECT = p
+DEEPSENSE_URL="https://www.deepsense6g.net/scenarios/Scenarios%201-9/scenario-8"
+DEEPSENSE_SOURCE="Jiang, Charan & Alkhateeb. IEEE WCL, DOI 10.1109/LWC.2022.3219409; DeepSense 6G Scenario 8 and public author reproduction repository."
+DEEPSENSE_IMPORT="Download the dataset from its provider and use tools/deepsense_to_waveflow.py to create a bounded JSON file. Attach it through Import dataset. The original paper data and model are not bundled."
+write("14-deepsense-lidar","DeepSense 6G — measured-beam prediction",
+      "Evaluate a reproducible beam-ranker on user-imported LiDAR scans and measured 64-beam powers with sequence-disjoint splits.",
+      "External dataset","deepsense",p,[
+    check("dataset_ready","Dataset parsed and evaluated",True,0,"","Valid locally attached scan / measurement pairs"),
+    check("evaluated","Evaluation performed",True,0,"","Train / validation / test inference completes"),
+    check("group_overlap_count","Capture group overlap",0,0,"groups","Distinct train, validation and test groups"),
+    check("oracle_labels_valid","Measured-power oracle labels valid",True,0,"","argmax of complete 64-power vector"),
+    check("top5_at_least_top1","Top-5 includes Top-1",True,0,"","Top-5 accuracy ≥ Top-1 accuracy"),
+    check("normalized_powers_valid","Normalized selected power bound",True,0,"","0 ≤ selected / optimum ≤ 1"),
+],["Dataset is not shipped; no synthetic scores are presented as DeepSense results.",
+   "V2I beam prediction, not measured RIS or pedestrian sensing. Original authors' 58.4% Top-1 and 94.9% Top-5 current-beam results are contextual, not pass thresholds for a different model or subset.",
+   "User-imported provenance is unverified; the source code license is not permission to redistribute data. No test group may be shared with training or validation."],
+source=DEEPSENSE_SOURCE,source_url="https://doi.org/10.1109/LWC.2022.3219409",
+dataset_required=True,dataset_schema="waveflow-deepsense-v1",dataset_url=DEEPSENSE_URL,dataset_instructions=DEEPSENSE_IMPORT)
+
+# JRDB: geometry is editable and assumed; the imported sensor coordinate
+# transforms establish the actual input positions, not these placeholders.
+p=deepcopy(base);p["name"]="JRDB pedestrian observations and simulated steering"
+p["nodes"]=[ap((0,5,1.2),(30,80)),ris(xyz=(5,2,1.2),xy=(285,80),normal=90),ue((8,8,1.2),(540,80)),
+     node("LID1","lidar",(2,3,1.2),(30,285),range=20,scanRate=10),
+     node("FEAT1","features",(0,0,0),(250,285),method="3D cluster features"),
+     node("ML1","ml",(0,0,0),(470,285),model="Pedestrian detector"),
+     node("CTL1","controller",(0,0,0),(690,285),policy="Fixed-panel phase")]
+p["edges"]=[link("AP1","RIS1"),link("RIS1","UE1"),link("LID1","FEAT1","sensor"),link("FEAT1","ML1","ml"),link("ML1","CTL1","control"),link("CTL1","RIS1","control")]
+JRDB_PROJECT=p
+write("17-jrdb-human","JRDB — human detection and RIS steering",
+      "Train and score on user-imported, sequence-disjoint real LiDAR frame annotations; use predicted positions for ideal fixed-panel RIS phase calculations.",
+      "External dataset","jrdb-human",p,[
+    check("dataset_ready","Dataset parsed and evaluated",True,0,"","Valid labelled pedestrian-frame input"),
+    check("sequence_overlap_count","Sequence overlap",0,0,"sequences","Training and test sequence IDs disjoint"),
+    check("phase_commands","At least one feasible beam command",1,0,"commands","Fixed-panel front-side and FOV evaluation","min"),
+    check("invalid_phase_count","Invalid quantized phase states",0,0,"elements","Each command obeys bit depth"),
+    check("phase_error_bounded","Quantization error bounded",True,0,"","Circular error ≤ 180°/2^b"),
+    check("max_ideal_focus_error_dB","Ideal focus normalized error",0,1e-8,"dB","|sum(exp(j·0))/N|² = 1","max"),
+],["JRDB data requires provider registration and compliance with its terms; no dataset shipped or evaluated here without import.",
+   "Detector and RF model are not the official JRDB leaderboard benchmark. Human center is only a proxy for an associated receiver. No physical RF data exists in JRDB.",
+   "Real-data origin is declared by the importer, not independently authenticated. Test sequences never train the detector."],
+source="Martin-Martin et al., JRDB: A Dataset and Benchmark of Egocentric Robot Visual Perception of Humans in Built Environments.",
+source_url="https://arxiv.org/abs/1910.11792",dataset_required=True,dataset_schema="waveflow-jrdb-v1",
+dataset_url="https://jrdb.erc.monash.edu/dataset/",
+dataset_instructions="Obtain JRDB through the official registered access, convert a bounded labelled sequence subset with tools/jrdb_to_waveflow.py and attach the generated JSON. RF geometry is an editable simulation, not measured site calibration.")
+
+write("13-nazar-gnn","Nazar 2025 — multi-user GNN beamforming",
+      "Train a shared mean-message network to optimize multi-user complex precoding and RIS coefficients; compare identical held-out scenes with and without location.",
+      "Synthetic research ML","nazar-gnn",NAZAR_GNN_PROJECT,[
+    check("antennas","Source BS antenna count",8,0,"antennas","Table 1"),
+    check("ris_elements","Source RIS elements",100,0,"elements","Table 1"),
+    check("users","Source UE count",5,0,"users","Table 1"),
+    check("pilot_slots","Source orthogonal pilot slots",15,0,"slots","Table 1"),
+    check("max_power_excess","Downlink power constraint",0,1e-10,"W","Σ ||wᵤ||² ≤ P_d","max"),
+    check("max_unit_modulus_error","RIS unit-modulus constraint",0,1e-10,"ratio","|φₙ|=1","max"),
+    check("max_precoder_permutation_error","Per-user equivariance residual",0,1e-10,"","Permute inputs; outputs follow same permutation","max"),
+    check("max_ris_permutation_error","RIS invariance residual",0,1e-10,"","Permute users; shared phase vector remains invariant","max"),
+    check("held_out_fingerprints_differ","Training and held-out inputs differ",True,0,"","Independent spawned RNG streams and fingerprints"),
+],["Source-inspired, reduced learned architecture and generated noisy locations; not original SFA3D/KITTI data, weights or 500-epoch training.",
+   "Train-only normalization and identical held-out scenes for location vs pilot-only ablation. Actual improvement can be negative; Table 2's aggregate sweeps are contextual, not thresholds.",
+   "No exact published LMMSE/no-RIS curve reproduction. Sum-rate optimized; minimum-rate reported separately."],
+source=NAZAR_SOURCE,source_url=NAZAR_URL)
+
+nodes=[ap((0,-12,3),(30,80),freq=60),
+       ris(xyz=(16,0,4),xy=(285,80),freq=60,side=32,bits=2,normal=180,sigmaReflectionAmplitude=.8),
+       ue((0,4,1.5),(540,80)),
+       node("Wall1","wall",(-1,-3,0),(760,80),endX=2.8,endY=-3,height=8,attenuationDb=100),
+       node("LID1","lidar",(16,0,4),(30,260),range=35,noiseStd=.035),
+       node("Radar1","radar",(16,0,4),(30,400),range=60,freqGHz=77),
+       node("FEAT1","features",(0,0,0),(270,260),method="Aligned sensors"),
+       node("ML1","ml",(0,0,0),(520,260),model="Geometric LiDAR prior"),
+       node("CTL1","controller",(0,0,0),(760,260),policy="RIS candidate ranking")]
+edges=[link("AP1","RIS1"),link("RIS1","UE1"),link("LID1","FEAT1","sensor"),link("Radar1","FEAT1","sensor"),
+       link("FEAT1","ML1","ml"),link("ML1","CTL1","control"),link("CTL1","RIS1","control")]
+p=project("SiGMA-inspired synchronized ISAC",nodes,edges,
+          {"frequencyGHz":60,"environment":"outdoor","sigmaCodebook":256,"sigmaVelocityX":1.4,
+           "sigmaVelocityY":0,"frames":24,"frameInterval":.25,"sigmaAzFov":45,"sigmaElFov":20})
+write("16-sigma-isac","SiGMA 2026 — multi-modal ISAC",
+      "Synchronized local LiDAR, ideal radar and RF records across moving actor states; fixed RIS codebook, blockage, direct/cascaded channel and normalized gain.",
+      "Source-inspired simulation","sigma-isac",p,[
+    check("frame_count","Synchronized timeline length",24,0,"frames","24 frames at Δt=0.25 s"),
+    check("physical_elements","Source panel elements",1024,0,"elements","32×32"),
+    check("codebook_size","Candidate directions",256,0,"beams","16×16 angular grid"),
+    check("direct_los_frames","Clear direct-link states",1,0,"frames","At least one LOS state in fixed scene","min"),
+    check("direct_nlos_frames","Opaque direct-link states",1,0,"frames","At least one blocked state in fixed scene","min"),
+    check("synchronized_frames","Sensor/RF frame alignment",True,0,"","Same frame ID/time and actor state across modalities"),
+    check("ng_monotone","Normalized gain non-decreasing with scan budget",True,0,"","max over larger candidate prefix cannot decrease"),
+    check("ng_all_ranked","Full ranking normalized gain",1,1e-9,"ratio","max(P)/max(P)"),
+    check("max_component_sum_relative_error","Complex cascade consistency",0,1e-9,"ratio","direct + sum of RIS components","max"),
+    check("max_coherent_power_relative_error","Coherent power consistency",0,1e-9,"ratio","|h_direct+h_RIS|²","max"),
+    check("max_label_oracle_relative_error","Independent label max-power parity",0,1e-9,"ratio","Oracle is exhaustive max over RIS-only candidate powers","max"),
+    check("max_matched_phase_relative_error","Matched continuous phase consistency",0,1e-9,"ratio","Constructive phase alignment","max"),
+    check("max_normalized_bound_violation","Normalized power bound",0,1e-9,"ratio","0 ≤ normalized gain ≤ 1","max"),
+],["Source-derived synchronized-record concept; local parametric scene, not site-grounded CARLA/Sionna ray tracing or imported dataset.",
+   "Source codebook sizes and physical panel dimensions adopted; geometry, speed, wall, quantization and effective propagation simplified. Full complex per-element data and power vectors retained in artifacts.",
+   "Geometric LiDAR prior is not the paper's camera-assisted learned RIS predictor; published NG/Top-5 results are contextual only, not comparable.",
+   "Radar returns are ideal range/Doppler, not actual measured FMCW IQ; no general sensor graph engine."],
+source="Bian et al. (2026), SiGMA: Site-Grounded Multi-Modal ISAC Data Generation for Environment-Aware Communications, arXiv:2611.20665, 16 Nov 2026 (preprint); code repository Trans-cending/SiGMA.",
+source_url="https://arxiv.org/abs/2611.20665")
+
+p=deepcopy(DEEPSENSE_PROJECT)
+p["name"]="Zakeri data-free knowledge distillation"
+p["settings"].update(zakeriSeed=42,zakeriEpochs=24,zakeriGeneratorSteps=100,zakeriSyntheticSamples=512)
+p["nodes"][-2]["params"]["model"]="CNN-GRU teacher / compact GRU students"
+p["nodes"][-1]["params"]["policy"]="Current + future beam ranking"
+write("15-zakeri-kd","Zakeri 2026 — data-free knowledge distillation",
+      "Train a CNN-GRU teacher, standard and data-free GRU students with MSE/KL, and compare held-out current/future beam prediction.",
+      "Synthetic research ML","zakeri-kd",p,[
+    check("observation_frames","Observation window",8,0,"frames","L=8"),
+    check("future_frames","Prediction horizon",3,0,"frames","V=3"),
+    check("codebook_beams","Codebook size",64,0,"beams","M=64"),
+    check("teacher_parameters","Teacher parameters",20512,0,"parameters","Sum of dense, convolutional and GRU tensor sizes"),
+    check("student_parameters","Student parameters",3068,0,"parameters","Sum of compact GRU tensor sizes"),
+    check("parameter_compression_ratio","Parameter ratio",20512/3068,1e-10,"×","Teacher / student parameter count"),
+    check("probe_reduction_pct","Five-of-64 scan reduction",100*59/64,1e-10,"%","100(64−5)/64; budget, not measured throughput"),
+    check("raw_training_windows_used_by_df_student","Raw windows used by DF student",0,0,"windows","Metadata and teacher only"),
+    check("teacher_parameter_changes_after_freeze","Teacher frozen",0,0,"","No teacher parameter change during distillation"),
+    check("split_group_overlap","Trajectory group overlap",0,0,"groups","Train / validation / test groups disjoint"),
+    check("all_checks_pass","Internal numerical and split checks",True,0,"","See detailed outputs"),
+],[ "Reduced independent NumPy method demonstration, not the original DeepSense model or exact published results.",
+    "Default synthetic V2I trajectories. Optional local labelled dataset: at least 11 consecutive frames per group, disjoint groups per split; imported provenance unverified.",
+    "Data-free describes student training only, not teacher training. Smaller parameter count and scan budget do not imply equal accuracy; compare teacher and students on actual held-out data.",
+    "Source current-slot standard KL 57.98% and DF-KD 54.12% are context only; no target accuracy is enforced."],
+source="Zakeri et al., Lightweight Data-Free Knowledge Distillation for LiDAR-Aided Beam Tracking in 6G Networks. IEEE TVT (2026); author archive https://oulurepo.oulu.fi/handle/10024/64579.",
+source_url="https://doi.org/10.1109/TVT.2026.3707693",dataset_schema="waveflow-deepsense-v1",
+dataset_url="https://www.deepsense6g.net/scenarios/Scenarios%201-9/scenario-8",
+dataset_instructions="Optional measured Scenario 8 input via converter; use --temporal --max-per-group 15 or more consecutive frames (at least 11). Default runs generated trajectories, not real measurements.")

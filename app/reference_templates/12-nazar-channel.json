@@ -1,0 +1,457 @@
+{
+  "id": "12-nazar-channel",
+  "template_version": 1,
+  "title": "Nazar 2025 — LiDAR–RIS channel model",
+  "description": "Replay source geometry, path loss, Rician channel, unit-modulus phase, orthogonal pilots and hand-computable multi-user SINR.",
+  "kind": "Published model",
+  "action": "nazar-channel",
+  "source": "Nazar, A.M.; Selim, M.Y.; Qiao, D. (2025). Sensors 25(1),75. DOI 10.3390/s25010075, equations 1–16, 19–24, Tables 1–2.",
+  "source_url": "https://doi.org/10.3390/s25010075",
+  "limitations": [
+    "Published BS/RIS geometry and constants; the five UE positions are an illustrative geometry fixture, not KITTI detections.",
+    "Path-loss dB is converted to linear amplitude; −100 dB noise interpreted as −100 dBm. Eqs. 13–14 stream indexing interpreted consistently per receiver. Only pilot lengths divisible by U are used for orthogonal subframes.",
+    "MRT/channel realization is illustrative; no replication of the paper's trained GNN curves or hardware measurements."
+  ],
+  "project": {
+    "version": 1,
+    "name": "Nazar LiDAR–RIS channel equations",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 100,
+        "y": 100,
+        "z": 0,
+        "dx": 22,
+        "dy": 80,
+        "params": {
+          "freqGHz": 5.8,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 260,
+        "dy": 80,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 10,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 3,
+        "y": 4,
+        "z": 0,
+        "dx": 500,
+        "dy": 35,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "UE2",
+        "name": "UE2",
+        "type": "ue",
+        "x": 6,
+        "y": 8,
+        "z": 0,
+        "dx": 720,
+        "dy": 35,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "UE3",
+        "name": "UE3",
+        "type": "ue",
+        "x": 10,
+        "y": 2,
+        "z": 1,
+        "dx": 500,
+        "dy": 160,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "UE4",
+        "name": "UE4",
+        "type": "ue",
+        "x": 8,
+        "y": 12,
+        "z": 2,
+        "dx": 720,
+        "dy": 160,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "UE5",
+        "name": "UE5",
+        "type": "ue",
+        "x": 12,
+        "y": 5,
+        "z": 1,
+        "dx": 500,
+        "dy": 285,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "LID1",
+        "name": "LID1",
+        "type": "lidar",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 22,
+        "dy": 420,
+        "params": {
+          "range": 40,
+          "scanRate": 10
+        }
+      },
+      {
+        "id": "FEAT1",
+        "name": "FEAT1",
+        "type": "features",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 240,
+        "dy": 420,
+        "params": {
+          "method": "User coordinates"
+        }
+      },
+      {
+        "id": "ML1",
+        "name": "ML1",
+        "type": "ml",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 460,
+        "dy": 420,
+        "params": {
+          "model": "Source-derived model"
+        }
+      },
+      {
+        "id": "CTL1",
+        "name": "CTL1",
+        "type": "controller",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 680,
+        "dy": 420,
+        "params": {
+          "policy": "Joint beamforming"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE2-rf",
+        "source": "RIS1",
+        "target": "UE2",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE3-rf",
+        "source": "RIS1",
+        "target": "UE3",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE4-rf",
+        "source": "RIS1",
+        "target": "UE4",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE5-rf",
+        "source": "RIS1",
+        "target": "UE5",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "LID1-FEAT1-sensor",
+        "source": "LID1",
+        "target": "FEAT1",
+        "sourceHandle": "sensor-out",
+        "targetHandle": "sensor-in"
+      },
+      {
+        "id": "FEAT1-ML1-ml",
+        "source": "FEAT1",
+        "target": "ML1",
+        "sourceHandle": "ml-out",
+        "targetHandle": "ml-in"
+      },
+      {
+        "id": "ML1-CTL1-control",
+        "source": "ML1",
+        "target": "CTL1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      },
+      {
+        "id": "CTL1-RIS1-control",
+        "source": "CTL1",
+        "target": "RIS1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 5.8,
+      "nazarSeed": 42,
+      "nazarDownlinkDbm": 20,
+      "nazarUplinkDbm": 5,
+      "nazarNoiseDbm": -100,
+      "nazarRicianK": 10,
+      "nazarPilotLength": 15
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "bs_ris_distance_m",
+      "path": "result.bs_ris_distance_m",
+      "description": "Table 1 BS–RIS distance",
+      "expected": 141.4213562373095,
+      "tolerance": 1e-08,
+      "unit": "m",
+      "formula": "√(100² + 100²)",
+      "operator": "eq"
+    },
+    {
+      "id": "bs_ris_pathloss_db",
+      "path": "result.bs_ris_pathloss_db",
+      "description": "BS–RIS path loss",
+      "expected": 77.3113299523038,
+      "tolerance": 1e-08,
+      "unit": "dB",
+      "formula": "30+22 log10(d)",
+      "operator": "eq"
+    },
+    {
+      "id": "ue1_bs_distance_m",
+      "path": "result.ue1_bs_distance_m",
+      "description": "Fixture UE1–BS distance",
+      "expected": 136.4734406395618,
+      "tolerance": 1e-08,
+      "unit": "m",
+      "formula": "√(97²+96²)",
+      "operator": "eq"
+    },
+    {
+      "id": "ue1_bs_pathloss_db",
+      "path": "result.ue1_bs_pathloss_db",
+      "description": "Fixture UE1–BS path loss",
+      "expected": 110.95626676406306,
+      "tolerance": 1e-08,
+      "unit": "dB",
+      "formula": "32.6+36.7 log10(d)",
+      "operator": "eq"
+    },
+    {
+      "id": "ue1_ris_distance_m",
+      "path": "result.ue1_ris_distance_m",
+      "description": "Fixture UE1–RIS distance",
+      "expected": 5,
+      "tolerance": 1e-08,
+      "unit": "m",
+      "formula": "√(3²+4²)",
+      "operator": "eq"
+    },
+    {
+      "id": "ue1_ris_pathloss_db",
+      "path": "result.ue1_ris_pathloss_db",
+      "description": "Fixture UE1–RIS path loss",
+      "expected": 45.37734009539241,
+      "tolerance": 1e-08,
+      "unit": "dB",
+      "formula": "30+22 log10(d)",
+      "operator": "eq"
+    },
+    {
+      "id": "rician_los_power_fraction",
+      "path": "result.rician_los_power_fraction",
+      "description": "Rician LOS power fraction",
+      "expected": 0.9090909090909091,
+      "tolerance": 1e-10,
+      "unit": "ratio",
+      "formula": "K/(K+1)",
+      "operator": "eq"
+    },
+    {
+      "id": "rician_nlos_power_fraction",
+      "path": "result.rician_nlos_power_fraction",
+      "description": "Rician NLOS power fraction",
+      "expected": 0.09090909090909091,
+      "tolerance": 1e-10,
+      "unit": "ratio",
+      "formula": "1/(K+1)",
+      "operator": "eq"
+    },
+    {
+      "id": "bs_antennas",
+      "path": "result.bs_antennas",
+      "description": "Table 1 BS antennas",
+      "expected": 8,
+      "tolerance": 0,
+      "unit": "antennas",
+      "formula": "M=8",
+      "operator": "eq"
+    },
+    {
+      "id": "ris_elements",
+      "path": "result.ris_elements",
+      "description": "Table 1 RIS elements",
+      "expected": 100,
+      "tolerance": 0,
+      "unit": "elements",
+      "formula": "N=10×10",
+      "operator": "eq"
+    },
+    {
+      "id": "user_count",
+      "path": "result.user_count",
+      "description": "Table 1 users",
+      "expected": 5,
+      "tolerance": 0,
+      "unit": "users",
+      "formula": "U=5",
+      "operator": "eq"
+    },
+    {
+      "id": "pilot_length",
+      "path": "result.pilot_length",
+      "description": "Table 1 pilot slots",
+      "expected": 15,
+      "tolerance": 0,
+      "unit": "slots",
+      "formula": "L=15",
+      "operator": "eq"
+    },
+    {
+      "id": "pilot_subframes",
+      "path": "result.pilot_subframes",
+      "description": "Pilot subframe count",
+      "expected": 3,
+      "tolerance": 0,
+      "unit": "frames",
+      "formula": "L/U=15/5",
+      "operator": "eq"
+    },
+    {
+      "id": "spacing_factor",
+      "path": "result.spacing_factor",
+      "description": "Steering phase spacing factor",
+      "expected": 1,
+      "tolerance": 1e-10,
+      "unit": "rad",
+      "formula": "2πd/λ = 1 (Eqs. 3 and 8)",
+      "operator": "eq"
+    },
+    {
+      "id": "pilot_orthogonality_error",
+      "path": "result.pilot_orthogonality_error",
+      "description": "Pilot orthogonality residual",
+      "expected": 0,
+      "tolerance": 1e-10,
+      "unit": "",
+      "formula": "DFT pilot Gram residual",
+      "operator": "max"
+    },
+    {
+      "id": "pilot_reconstruction_error",
+      "path": "result.pilot_reconstruction_error",
+      "description": "Noiseless pilot reconstruction residual",
+      "expected": 0,
+      "tolerance": 1e-10,
+      "unit": "",
+      "formula": "Despreaded observations minus effective channels",
+      "operator": "max"
+    },
+    {
+      "id": "tiny_sinr_u1",
+      "path": "result.tiny_sinr_u1",
+      "description": "Independent complex fixture SINR (UE1)",
+      "expected": 0.07960199004975124,
+      "tolerance": 1e-10,
+      "unit": "ratio",
+      "formula": "Direct complex projection / (sum stream interference + noise)",
+      "operator": "eq"
+    },
+    {
+      "id": "tiny_sinr_u2",
+      "path": "result.tiny_sinr_u2",
+      "description": "Independent complex fixture SINR (UE2)",
+      "expected": 43.333333333333336,
+      "tolerance": 1e-08,
+      "unit": "ratio",
+      "formula": "Direct complex projection / (sum stream interference + noise)",
+      "operator": "eq"
+    },
+    {
+      "id": "tiny_sum_rate_bps_hz",
+      "path": "result.tiny_sum_rate_bps_hz",
+      "description": "Independent two-user sum spectral efficiency",
+      "expected": 5.580819476045584,
+      "tolerance": 1e-09,
+      "unit": "bit/s/Hz",
+      "formula": "Σ log2(1+SINR)",
+      "operator": "eq"
+    }
+  ]
+}

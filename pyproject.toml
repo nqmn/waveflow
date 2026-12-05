@@ -39,6 +39,7 @@ web = [
     "flask",
     "waitress",
     "scikit-rf",
+    "threadpoolctl",
 ]
 vision = [
     "opencv-python",
@@ -70,6 +71,7 @@ all = [
     "flask",
     "waitress",
     "scikit-rf",
+    "threadpoolctl",
     "opencv-python",
     "cvxpy",
     "scs",

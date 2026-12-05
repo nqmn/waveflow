@@ -1,0 +1,245 @@
+{
+  "id": "17-jrdb-human",
+  "template_version": 1,
+  "title": "JRDB — human detection and RIS steering",
+  "description": "Train and score on user-imported, sequence-disjoint real LiDAR frame annotations; use predicted positions for ideal fixed-panel RIS phase calculations.",
+  "kind": "External dataset",
+  "action": "jrdb-human",
+  "source": "Martin-Martin et al., JRDB: A Dataset and Benchmark of Egocentric Robot Visual Perception of Humans in Built Environments.",
+  "source_url": "https://arxiv.org/abs/1910.11792",
+  "limitations": [
+    "JRDB data requires provider registration and compliance with its terms; no dataset shipped or evaluated here without import.",
+    "Detector and RF model are not the official JRDB leaderboard benchmark. Human center is only a proxy for an associated receiver. No physical RF data exists in JRDB.",
+    "Real-data origin is declared by the importer, not independently authenticated. Test sequences never train the detector."
+  ],
+  "project": {
+    "version": 1,
+    "name": "JRDB pedestrian observations and simulated steering",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 5,
+        "z": 1.2,
+        "dx": 30,
+        "dy": 80,
+        "params": {
+          "freqGHz": 5.8,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 5,
+        "y": 2,
+        "z": 1.2,
+        "dx": 285,
+        "dy": 80,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 16,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 90
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 8,
+        "y": 8,
+        "z": 1.2,
+        "dx": 540,
+        "dy": 80,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "LID1",
+        "name": "LID1",
+        "type": "lidar",
+        "x": 2,
+        "y": 3,
+        "z": 1.2,
+        "dx": 30,
+        "dy": 285,
+        "params": {
+          "range": 20,
+          "scanRate": 10
+        }
+      },
+      {
+        "id": "FEAT1",
+        "name": "FEAT1",
+        "type": "features",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 250,
+        "dy": 285,
+        "params": {
+          "method": "3D cluster features"
+        }
+      },
+      {
+        "id": "ML1",
+        "name": "ML1",
+        "type": "ml",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 470,
+        "dy": 285,
+        "params": {
+          "model": "Pedestrian detector"
+        }
+      },
+      {
+        "id": "CTL1",
+        "name": "CTL1",
+        "type": "controller",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 690,
+        "dy": 285,
+        "params": {
+          "policy": "Fixed-panel phase"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "LID1-FEAT1-sensor",
+        "source": "LID1",
+        "target": "FEAT1",
+        "sourceHandle": "sensor-out",
+        "targetHandle": "sensor-in"
+      },
+      {
+        "id": "FEAT1-ML1-ml",
+        "source": "FEAT1",
+        "target": "ML1",
+        "sourceHandle": "ml-out",
+        "targetHandle": "ml-in"
+      },
+      {
+        "id": "ML1-CTL1-control",
+        "source": "ML1",
+        "target": "CTL1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      },
+      {
+        "id": "CTL1-RIS1-control",
+        "source": "CTL1",
+        "target": "RIS1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 5.8
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "dataset_ready",
+      "path": "result.dataset_ready",
+      "description": "Dataset parsed and evaluated",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Valid labelled pedestrian-frame input",
+      "operator": "eq"
+    },
+    {
+      "id": "sequence_overlap_count",
+      "path": "result.sequence_overlap_count",
+      "description": "Sequence overlap",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "sequences",
+      "formula": "Training and test sequence IDs disjoint",
+      "operator": "eq"
+    },
+    {
+      "id": "phase_commands",
+      "path": "result.phase_commands",
+      "description": "At least one feasible beam command",
+      "expected": 1,
+      "tolerance": 0,
+      "unit": "commands",
+      "formula": "Fixed-panel front-side and FOV evaluation",
+      "operator": "min"
+    },
+    {
+      "id": "invalid_phase_count",
+      "path": "result.invalid_phase_count",
+      "description": "Invalid quantized phase states",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "elements",
+      "formula": "Each command obeys bit depth",
+      "operator": "eq"
+    },
+    {
+      "id": "phase_error_bounded",
+      "path": "result.phase_error_bounded",
+      "description": "Quantization error bounded",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Circular error ≤ 180°/2^b",
+      "operator": "eq"
+    },
+    {
+      "id": "max_ideal_focus_error_dB",
+      "path": "result.max_ideal_focus_error_dB",
+      "description": "Ideal focus normalized error",
+      "expected": 0,
+      "tolerance": 1e-08,
+      "unit": "dB",
+      "formula": "|sum(exp(j·0))/N|² = 1",
+      "operator": "max"
+    }
+  ],
+  "dataset_required": true,
+  "dataset_schema": "waveflow-jrdb-v1",
+  "dataset_url": "https://jrdb.erc.monash.edu/dataset/",
+  "dataset_instructions": "Obtain JRDB through the official registered access, convert a bounded labelled sequence subset with tools/jrdb_to_waveflow.py and attach the generated JSON. RF geometry is an editable simulation, not measured site calibration."
+}

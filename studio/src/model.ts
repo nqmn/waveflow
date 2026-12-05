@@ -5,7 +5,7 @@ export type Params = Record<string, string|number|boolean>;
 export interface Component { id:string; type:Kind; name:string; x:number; y:number; z:number; dx:number; dy:number; params:Params }
 export interface Link { id:string; source:string; target:string; sourceHandle:string; targetHandle:string }
 export interface Selection {ap:string;ris:string;ue:string}
-export interface Project { version:1; name:string; nodes:Component[]; edges:Link[]; settings:Settings; selection?:Selection; referenceTemplateId?:string }
+export interface Project { version:1; name:string; nodes:Component[]; edges:Link[]; settings:Settings; selection?:Selection; referenceTemplateId?:string; dataset?:Record<string,unknown> }
 export interface Settings { engine:'lightris'|'simris'; seed:number; sweepAlgorithm:string; fov:number; step:number; pathAlgorithm:string; environment:string; scenario:number; frequencyGHz:number }
 export interface Entry { type:Kind; label:string; group:string; initials:string; description:string; params:Params; ports:Port[]; planned?:boolean }
 const input=(domain:Domain,label:string=domain,id=domain+'-in'):Port=>({id,label,domain,dir:'in'});
@@ -22,9 +22,9 @@ export const CATALOG:Entry[]=[
  {type:'filter',label:'RF Filter',group:'RF chain',initials:'BPF',description:'Frequency-independent example stage',params:{gainDb:-2,noiseFigureDb:2},ports:[input('rf','RF in'),output('rf','RF out')]},
  {type:'attenuator',label:'Attenuator',group:'RF chain',initials:'ATT',description:'Passive loss stage',params:{gainDb:-3,noiseFigureDb:3},ports:[input('rf','RF in'),output('rf','RF out')]},
  {type:'rf-receiver',label:'RF Receiver',group:'RF chain',initials:'RX',description:'Cascade termination',params:{},ports:[input('rf','RF in')]},
- {type:'lidar',label:'LiDAR input',group:'Sensor & AI',initials:'LID',description:'Synthetic point-cloud input',params:{range:20,scanRate:10},ports:[output('sensor','Points')]},
+ {type:'lidar',label:'LiDAR input',group:'Sensor & AI',initials:'LID',description:'Synthetic / imported LiDAR point clouds',params:{range:20,scanRate:10},ports:[output('sensor','Points')]},
  {type:'camera',label:'Camera input',group:'Sensor & AI',initials:'CAM',description:'Planned RGB / depth sensor',params:{fps:30},ports:[output('sensor','Frames')],planned:true},
- {type:'radar',label:'Radar input',group:'Sensor & AI',initials:'RAD',description:'Planned radar returns',params:{range:30},ports:[output('sensor','Returns')],planned:true},
+ {type:'radar',label:'Radar input',group:'Sensor & AI',initials:'RAD',description:'Ideal range / Doppler in ISAC reference',params:{range:30},ports:[output('sensor','Returns')]},
  {type:'features',label:'Preprocessing',group:'Sensor & AI',initials:'FX',description:'Reference feature extraction',params:{method:'custom'},ports:[input('sensor','Sensor'),output('ml','Features')]},
  {type:'ml',label:'ML inference',group:'Sensor & AI',initials:'ML',description:'Reference ML estimator',params:{model:'reference'},ports:[input('ml','Features'),output('control','Estimate')]},
  {type:'controller',label:'Beam controller',group:'Sensor & AI',initials:'CTL',description:'Adaptive beam control',params:{policy:'adaptive'},ports:[input('control','Estimate'),output('control','Phase')]}
@@ -75,6 +75,7 @@ export function parseProject(value:unknown):Project{
  if(!['lightris','simris'].includes(project.settings.engine)||!Number.isInteger(project.settings.seed)||project.settings.seed<0||!Number.isFinite(project.settings.fov)||project.settings.fov<1||project.settings.fov>180||!Number.isFinite(project.settings.step)||project.settings.step<=0||!Number.isFinite(project.settings.frequencyGHz)||project.settings.frequencyGHz<=0)throw Error('Invalid simulation settings.');
  if(v.referenceTemplateId!==undefined){if(typeof v.referenceTemplateId!=='string'||v.referenceTemplateId.length>128||!/^[a-z0-9_-]+$/i.test(v.referenceTemplateId))throw Error('Invalid reference template ID.');project.referenceTemplateId=v.referenceTemplateId;}
  if(v.selection!==undefined){const sel=v.selection;if(!sel||typeof sel!=='object'||!['ap','ris','ue'].every(k=>typeof sel[k as keyof Selection]==='string'))throw Error('Invalid endpoint selection.');project.selection={ap:sel.ap,ris:sel.ris,ue:sel.ue};}
+ if(v.dataset!==undefined){if(!v.dataset||typeof v.dataset!=='object'||Array.isArray(v.dataset)||!['waveflow-deepsense-v1','waveflow-jrdb-v1'].includes(String(v.dataset.schema)))throw Error('Unsupported dataset schema.');project.dataset=v.dataset;}
  const edgeIds=new Set<string>();
  for(const e of v.edges){if(!e||typeof e.id!=='string'||edgeIds.has(e.id)||!validConnection(project,e))throw Error('Invalid or duplicate connection in project.');edgeIds.add(e.id);project.edges.push(e);}
  return project;

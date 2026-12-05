@@ -40,6 +40,8 @@ single-beam / phase-compare / simris-reference    Research calculations
 multi-select / cooperative                        Multi-RIS reference models
 lidar / tracking / ml-beam                         Synthetic sensor experiments
 paper / liu2024 / vordonis2025                     Published calculation replay
+nazar-channel / nazar-gnn                         LiDAR-RIS model and GNN
+deepsense / zakeri-kd / sigma-isac / jrdb-human    Sensor data and predictive experiments
 This CLI does not execute OS commands, read arbitrary files, or modify the project."""
 
 
@@ -393,7 +395,7 @@ def run_project(data):
     action = data.get("action")
     if not isinstance(action, str) or action not in {
         "connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
-        "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025",
+        "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human",
     }:
         raise ValidationError("Unsupported Studio action")
     # Research actions are additive adapters; their nested native link calls
@@ -416,6 +418,24 @@ def run_project(data):
     if action == "paper":
         from app.studio_paper import run_paper
         return run_paper(data)
+    if action == "nazar-channel":
+        from app.studio_nazar2025 import run_nazar_channel
+        return run_nazar_channel(data)
+    if action == "nazar-gnn":
+        from app.studio_nazar_gnn import run_nazar_gnn
+        return run_nazar_gnn(data)
+    if action == "deepsense":
+        from app.studio_deepsense import run_deepsense
+        return run_deepsense(data)
+    if action == "zakeri-kd":
+        from app.studio_zakeri2026 import run_zakeri_kd
+        return run_zakeri_kd(data)
+    if action == "sigma-isac":
+        from app.studio_sigma2026 import run_sigma_isac
+        return run_sigma_isac(data)
+    if action == "jrdb-human":
+        from app.studio_jrdb import run_jrdb_human
+        return run_jrdb_human(data)
     options = _options(settings)
     with _seeded(options["seed"]):
         if action == "cascade":
@@ -487,12 +507,12 @@ def _cli(data):
         return {"output": "\n".join(lines)}
     name = {"signal": "connect", "find_paths": "paths"}.get(name, name)
     if name not in {"connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
-                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025"}:
+                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human"}:
         raise ValidationError("Unsupported command. Type help for the safe Studio command list.")
     run_data = {**data, "action": name,
                 "selection": dict(_mapping(data.get("selection", {}), "Selection")),
                 "settings": dict(_mapping(data.get("settings", {}), "Settings"))}
-    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025"):
+    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human"):
         valid_lengths = {0}
         kinds = []
     elif name in ("direct", "paths"):
@@ -524,10 +544,23 @@ def _cli(data):
 
 def _execute(handler):
     try:
+        # Larger snapshots are limited to the explicit dataset research actions.
+        # Parse no more than 8 MB; never load a server path or fetch a user URL.
+        if request.content_length and request.content_length > 8_000_000:
+            return jsonify(error="Dataset project payload exceeds 8 MB"), 413
+        data = _mapping(request.get_json(silent=True), "Project")
         if request.content_length and request.content_length > 1_000_000:
-            return jsonify(error="Project payload exceeds 1 MB"), 413
-        data = request.get_json(silent=True)
-        result = handler(_mapping(data, "Project"))
+            command = data.get("command")
+            command_action = command.split()[0].lower() if isinstance(command, str) and command.split() else ""
+            candidate = data.get("project") if isinstance(data.get("project"), dict) else data
+            if data.get("template_id") in ("14-deepsense-lidar", "15-zakeri-kd", "17-jrdb-human"):
+                allowed = True
+            else:
+                allowed = (data.get("action") in ("deepsense", "zakeri-kd", "jrdb-human")
+                           or command_action in ("deepsense", "zakeri-kd", "jrdb-human"))
+            if not allowed or not isinstance(candidate.get("dataset"), dict):
+                return jsonify(error="Project payload exceeds 1 MB (8 MB only for dataset research)"), 413
+        result = handler(data)
         return jsonify(_json_safe(result))
     except (ValidationError, ValueError, TypeError, KeyError, RuntimeError) as exc:
         return jsonify(error=str(exc)), 400

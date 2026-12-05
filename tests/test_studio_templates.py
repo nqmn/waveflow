@@ -19,6 +19,8 @@ IDS = [
     "04-cooperative-multi-ris", "05-lidar-human", "06-dynamic-tracking",
     "07-ml-beamforming", "08-simris-published", "09-johari-2025",
     "10-liu-2024", "11-vordonis-2025",
+    "12-nazar-channel", "13-nazar-gnn", "14-deepsense-lidar",
+    "15-zakeri-kd", "16-sigma-isac", "17-jrdb-human",
 ]
 PREFIX = "/studio/api/templates"
 
@@ -63,8 +65,14 @@ def test_reference_baseline(client, id):
     assert r["reference_fingerprint"] == r["project_fingerprint"]
     assert r["run"]["action"] == t["action"]
     failed = {c["path"].removeprefix("result.") for c in r["checks"] if not c["passed"]}
-    assert failed == EXPECTED_FAILURES.get(id, set())
-    assert r["passed"] == (not failed)
+    if id in ("14-deepsense-lidar", "17-jrdb-human"):
+        assert r["status"] == "data_required"
+        assert not r["passed"]
+        assert all(c["status"] == "not_run" and c["actual"] is None for c in r["checks"])
+    else:
+        assert failed == EXPECTED_FAILURES.get(id, set())
+        assert r["passed"] == (not failed)
+        assert r["status"] == ("fail" if failed else "pass")
     assert len(r["checks"]) == len(t["checks"])
     assert all("actual" in c and c["formula"] for c in r["checks"])
 
@@ -104,3 +112,24 @@ def test_repeated_results_are_reproducible(client, id):
     assert a["checks"] == b["checks"]
     assert a["run"]["result"] == b["run"]["result"]
     assert a["run"].get("artifacts") == b["run"].get("artifacts")
+
+@pytest.mark.parametrize("slug,filename,func", [
+    ("14-deepsense-lidar", "test_studio_deepsense.py", "analytical_dataset"),
+    ("17-jrdb-human", "test_studio_jrdb.py", "synthetic_project"),
+])
+def test_imported_analytical_fixtures_are_not_measured_validation(client, slug, filename, func):
+    from pathlib import Path
+    import runpy
+    fixture = runpy.run_path(str(Path(__file__).with_name(filename)))[func]()
+    t = get(client, slug)
+    t["project"]["dataset"] = fixture.get("dataset", fixture)
+    r = validate(client, t)
+    assert r["status"] == "fixture_only"
+    assert not r["passed"] and r["modified"]
+    assert r["reference_fingerprint"] != r["project_fingerprint"]
+    assert r["run"]["result"]["evaluated"]
+    assert not r["run"]["result"]["dataset_ready"]
+    assert r["checks"][0]["actual"] is False
+    assert any(c["passed"] for c in r["checks"][1:])
+    assert r["project"]["dataset"] == t["project"]["dataset"]
+    assert "dataset" not in get(client, slug)["project"]

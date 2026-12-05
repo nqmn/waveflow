@@ -13,6 +13,8 @@ _MANIFEST = (
     "04-cooperative-multi-ris", "05-lidar-human", "06-dynamic-tracking",
     "07-ml-beamforming", "08-simris-published", "09-johari-2025",
     "10-liu-2024", "11-vordonis-2025",
+    "12-nazar-channel", "13-nazar-gnn", "14-deepsense-lidar",
+    "15-zakeri-kd", "16-sigma-isac", "17-jrdb-human",
 )
 _SCHEMA = 1
 
@@ -44,7 +46,10 @@ def _canonical(project):
          for e in edges],
         key=lambda e: tuple(str(e[k]) for k in ("source", "target", "sourceHandle", "targetHandle")),
     )
-    return {"nodes": node_list, "edges": edge_list, "settings": settings, "selection": selection}
+    canonical = {"nodes": node_list, "edges": edge_list, "settings": settings, "selection": selection}
+    if project.get("dataset") is not None:
+        canonical["dataset"] = project["dataset"]
+    return canonical
 
 
 def _fingerprint(project):
@@ -101,7 +106,12 @@ def validate_template(data, run_project):
     # Templates contain only paths and expected values. No client-supplied
     # reference, arbitrary formula evaluation, or filesystem write is allowed.
     run = run_project({**deepcopy(project), "action": template["action"]})
-    checks = [_check(run, c) for c in template["checks"]]
+    data_required = bool(template.get("dataset_required") and not run.get("result", {}).get("dataset_ready", False))
+    fixture_only = data_required and bool(run.get("result", {}).get("evaluated"))
+    checks = ([{**c, "actual": None, "passed": False, "status": "not_run"} for c in template["checks"]]
+              if data_required and not fixture_only else [_check(run, c) for c in template["checks"]])
+    passed = bool(not data_required and checks and all(row["passed"] for row in checks))
+    status = "fixture_only" if fixture_only else "data_required" if data_required else "pass" if passed else "fail"
     warnings = list(run.get("warnings", []))
     if modified:
         warnings.insert(0, "Project differs from the frozen reference. Results are still compared with original targets; reload the template to validate the baseline.")
@@ -111,7 +121,8 @@ def validate_template(data, run_project):
         "title": template["title"],
         "template_version": template["template_version"],
         "modified": modified,
-        "passed": bool(checks and all(row["passed"] for row in checks)),
+        "passed": passed,
+        "status": status,
         "checks": checks,
         "run": run,
         "warnings": warnings,

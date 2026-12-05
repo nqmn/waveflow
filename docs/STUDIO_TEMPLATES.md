@@ -19,7 +19,8 @@ experiment → **Load template** → **Run simulation** → **Validate results**
 Each template has source notes, versioned inputs, a formula or criterion,
 units and tolerance. The reference cannot be changed through the GUI. Edit
 your copy, then validate again: the report will flag changed inputs. Reload
-the template to restore the published or analytical fixture.
+the template to restore the published or analytical fixture. Edit research settings in
+**Properties → Reference parameters**. The original reference remains read-only.
 
 ## Experiments
 
@@ -36,6 +37,12 @@ the template to restore the published or analytical fixture.
 | [Johari 2025](studio/references/09-johari-2025-validation.jpg) | SDR-derived SNR, RSSI and BER convention | 8/10 checks pass |
 | [Liu 2024](studio/references/10-liu-2024-validation.jpg) | Quantization-lobe angles, binary map-fusion codebook | PASS |
 | [Vordonis 2025](studio/references/11-vordonis-2025-validation.jpg) | Ideal AoA calculation versus field-trial benchmarks | 10/13 checks pass |
+| [12 Nazar channel](studio/references/12-nazar-channel-validation.jpg) | Multi-user Rician channel, pilots, SINR and rate | PASS (equations) |
+| [13 Nazar GNN](studio/references/13-nazar-gnn-validation.jpg) | Learned complex precoding and RIS phase, location ablation | PASS (constraints) |
+| [14 DeepSense](studio/references/14-deepsense-lidar-validation.jpg) | Measured LiDAR and 64-beam power evaluation | DATA REQUIRED |
+| [15 Zakeri KD](studio/references/15-zakeri-kd-validation.jpg) | Teacher/student beam tracking and data-free distillation | PASS (invariants) |
+| [16 SiGMA](studio/references/16-sigma-isac-validation.jpg) | Synchronized LiDAR, radar, cascaded RF and candidate beams | PASS (equations) |
+| [17 JRDB](studio/references/17-jrdb-human-validation.jpg) | Labelled 3D human detection and simulated RIS steering | DATA REQUIRED |
 
 **PASS is limited to the listed criteria, not physical certification.**
 Expected values are fixed in [reference JSON](../app/reference_templates/);
@@ -113,6 +120,92 @@ weights; the fixed-panel RF calibration remains open.
 
 ![Johari reference validation exposes conflicting BER conventions](studio/references/09-johari-2025-validation.jpg)
 
+## New AI/ML and sensing references (12–17)
+
+- **12 — Nazar et al. 2025** ([Sensors DOI](https://doi.org/10.3390/s25010075)):
+  8 BS antennas, 100 RIS elements, 5 users, 15 pilot slots, Rician K=10.
+  BS–RIS distance 141.42136 m, path loss 77.31133 dB. Independent formula,
+  channel-shape, pilot and SINR tests; seeded UE positions and a clarified
+  receiver index in Eq. 14, no claim of reproducing the full paper curves.
+  [Power/rate sweep](studio/references/12-nazar-channel-plot.jpg).
+- **13 — Nazar GNN:** reduced shared mean-message network trained on 128
+  generated scenes and tested on 32 separate scenes. With noisy location:
+  3.27780 bit/s/Hz; pilot-only: 3.61370 bit/s/Hz (−9.30%).
+  Constraints and permutation checks pass, but location does not improve
+  this run. Original SFA3D/KITTI records and weights are not included.
+  [Training ablation](studio/references/13-nazar-gnn-plot.jpg) · [schematic](studio/references/13-nazar-gnn-schematic.jpg).
+- **14 — Jiang, Charan & Alkhateeb** ([IEEE DOI](https://doi.org/10.1109/LWC.2022.3219409)):
+  DeepSense Scenario 8, group-disjoint k-NN ranking with measured beam-power
+  labels and Top-1/Top-5, normalized power, regret. Published 58.4%/94.9%
+  current-beam accuracy is context, not the new model's accuracy. Requires
+  imported data; [analytical import example](studio/references/14-deepsense-lidar-fixture.jpg)
+  verifies the flow, not measured performance.
+- **15 — Zakeri et al. 2026** ([IEEE DOI](https://doi.org/10.1109/TVT.2026.3707693),
+  [author archive](https://oulurepo.oulu.fi/handle/10024/64579)):
+  independently implemented reduced CNN-GRU teacher and compact GRU students;
+  compares conventional supervised, standard KD, data-free MSE and KL.
+  Parameters 20,512 → 3,068 (6.69× smaller); 5 rather than 64 probes
+  (92.19% lower scan count, not measured speed). Across current/future slots,
+  synthetic test Top-5 teacher=95.67%, vanilla=90.67%, standard KD=91.50%,
+  data-free MSE=21.50%, data-free KL=38.67%. The student does not match
+  teacher performance here. [Horizon comparison](studio/references/15-zakeri-kd-plot.jpg).
+- **16 — SiGMA** ([Nov 2026 preprint](https://arxiv.org/abs/2611.20665),
+  [author code](https://github.com/Trans-cending/SiGMA)):
+  60 GHz / 32×32 panel; 24 local simulated frames (9 direct LOS, 15 NLOS).
+  Aligned ideal LiDAR, radar Doppler and direct/cascaded channel records,
+  256 candidate directions, normalized gain. Simplified local scene and
+  geometric LiDAR prior, not CARLA/Sionna or the paper's camera predictor.
+  [Normalized-gain timeline](studio/references/16-sigma-isac-plot.jpg) · [schematic](studio/references/16-sigma-isac-schematic.jpg).
+- **17 — Martin-Martin et al.** ([JRDB DOI](https://doi.org/10.1109/TPAMI.2021.3070543)):
+  locally imported labelled 3D point clouds, separate train/test sequences,
+  learned cluster detection, fixed-panel FOV and quantized phase checks.
+  Human center is a receiver proxy; JRDB does not measure RF.
+  [Analytical import example](studio/references/17-jrdb-human-fixture.jpg) · [schematic](studio/references/17-jrdb-human-schematic.jpg).
+
+### Import external data
+
+No third-party datasets or model weights are bundled. Obtain data with your
+own authorized access and comply with the provider's license. These importers
+read local files; they do not download or upload source data.
+
+**DeepSense (14, optional for 15).** Sign in to
+[Scenario 8](https://www.deepsense6g.net/scenarios/Scenarios%201-9/scenario-8).
+Extract the development directory containing the original CSV with sequence IDs
+and paired SCR LiDAR / 64 beam-power files. Confirm the original power unit
+before specifying it:
+
+```bash
+python tools/deepsense_to_waveflow.py '/path/scenario8/DEV[95%]' deep.json --power-unit linear
+# Template 15 needs chronological, gap-free sequences of >=11 frames:
+python tools/deepsense_to_waveflow.py '/path/scenario8/DEV[95%]' temporal.json --power-unit linear --temporal --max-per-group 15
+```
+
+Use `--power-unit dB` instead if appropriate. Temporal export assumes original
+CSV order is chronological and gap-free. Do not invent sequence IDs or order.
+The bounded subset and model differ from the paper. See `--help` for options.
+
+**JRDB (17).** Register at the [official dataset](https://jrdb.erc.monash.edu/dataset/);
+data is subject to CC BY-NC-SA 3.0 and provider terms. Prepare a local frame
+manifest with `calibration_note`, `sequence_split` (train/test sequence arrays)
+and `frames` (sequence, frame_id, label_key, label_file, clouds,
+sensor_to_world, ground_z_m). Each cloud specifies a file, calibrated
+rotation_rpy_deg and translation_m. Use actual calibrated upper/lower LiDAR
+extrinsics from the dataset, not invented transforms; label-frame-to-world
+pose uses yaw_deg and translation_m. See converter `--help` and
+[the dataset toolkit](https://github.com/JRDB-dataset/jrdb_toolkit).
+
+```bash
+python -m tools.jrdb_to_waveflow --root /path/to/jrdb --manifest frames.json --output jrdb.json --accept-license
+```
+
+In Studio, load the template, select **Import dataset**, select the JSON
+(max 7.5 MB), then run and validate. **DATA REQUIRED** means unexecuted;
+**FIXTURE ONLY** means an explicitly synthetic adapter test. For imported
+real-data claims, provenance is user-supplied and not independently verified.
+A PASS checks numerical/split constraints, not authentic data or published
+accuracy. Save the project and evidence locally; these may contain licensed
+source data, so do not publish them without permission.
+
 ## Save the evidence
 
 In **Research results**, scroll to **Reproduce or export**. Download the
@@ -123,7 +216,9 @@ exports retain full precision. **Save project** saves the editable schematic;
 
 The CLI dock also accepts the research actions (`single-beam`,
 `phase-compare`, `multi-select`, `cooperative`, `lidar`, `tracking`,
-`ml-beam`, `simris-reference`, `paper`, `liu2024`, `vordonis2025`).
+`ml-beam`, `simris-reference`, `paper`, `liu2024`, `vordonis2025`,
+`nazar-channel`, `nazar-gnn`, `deepsense`, `zakeri-kd`, `sigma-isac`,
+`jrdb-human`).
 See `help`. Use the GUI's **Validate results** to compare the current
 project against a frozen reference.
 

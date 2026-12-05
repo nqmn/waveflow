@@ -1,0 +1,268 @@
+{
+  "id": "15-zakeri-kd",
+  "template_version": 1,
+  "title": "Zakeri 2026 — data-free knowledge distillation",
+  "description": "Train a CNN-GRU teacher, standard and data-free GRU students with MSE/KL, and compare held-out current/future beam prediction.",
+  "kind": "Synthetic research ML",
+  "action": "zakeri-kd",
+  "source": "Zakeri et al., Lightweight Data-Free Knowledge Distillation for LiDAR-Aided Beam Tracking in 6G Networks. IEEE TVT (2026); author archive https://oulurepo.oulu.fi/handle/10024/64579.",
+  "source_url": "https://doi.org/10.1109/TVT.2026.3707693",
+  "limitations": [
+    "Reduced independent NumPy method demonstration, not the original DeepSense model or exact published results.",
+    "Default synthetic V2I trajectories. Optional local labelled dataset: at least 11 consecutive frames per group, disjoint groups per split; imported provenance unverified.",
+    "Data-free describes student training only, not teacher training. Smaller parameter count and scan budget do not imply equal accuracy; compare teacher and students on actual held-out data.",
+    "Source current-slot standard KL 57.98% and DF-KD 54.12% are context only; no target accuracy is enforced."
+  ],
+  "project": {
+    "version": 1,
+    "name": "Zakeri data-free knowledge distillation",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 30,
+        "dy": 80,
+        "params": {
+          "freqGHz": 60,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 8,
+        "y": 8,
+        "z": 0,
+        "dx": 550,
+        "dy": 80,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "LID1",
+        "name": "LID1",
+        "type": "lidar",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 30,
+        "dy": 280,
+        "params": {
+          "range": 40,
+          "scanRate": 10
+        }
+      },
+      {
+        "id": "FEAT1",
+        "name": "FEAT1",
+        "type": "features",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 250,
+        "dy": 280,
+        "params": {
+          "method": "Measured LiDAR ranges"
+        }
+      },
+      {
+        "id": "ML1",
+        "name": "ML1",
+        "type": "ml",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 470,
+        "dy": 280,
+        "params": {
+          "model": "CNN-GRU teacher / compact GRU students"
+        }
+      },
+      {
+        "id": "CTL1",
+        "name": "CTL1",
+        "type": "controller",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 690,
+        "dy": 280,
+        "params": {
+          "policy": "Current + future beam ranking"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-UE1-rf",
+        "source": "AP1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "LID1-FEAT1-sensor",
+        "source": "LID1",
+        "target": "FEAT1",
+        "sourceHandle": "sensor-out",
+        "targetHandle": "sensor-in"
+      },
+      {
+        "id": "FEAT1-ML1-ml",
+        "source": "FEAT1",
+        "target": "ML1",
+        "sourceHandle": "ml-out",
+        "targetHandle": "ml-in"
+      },
+      {
+        "id": "ML1-CTL1-control",
+        "source": "ML1",
+        "target": "CTL1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 60,
+      "zakeriSeed": 42,
+      "zakeriEpochs": 24,
+      "zakeriGeneratorSteps": 100,
+      "zakeriSyntheticSamples": 512
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "observation_frames",
+      "path": "result.observation_frames",
+      "description": "Observation window",
+      "expected": 8,
+      "tolerance": 0,
+      "unit": "frames",
+      "formula": "L=8",
+      "operator": "eq"
+    },
+    {
+      "id": "future_frames",
+      "path": "result.future_frames",
+      "description": "Prediction horizon",
+      "expected": 3,
+      "tolerance": 0,
+      "unit": "frames",
+      "formula": "V=3",
+      "operator": "eq"
+    },
+    {
+      "id": "codebook_beams",
+      "path": "result.codebook_beams",
+      "description": "Codebook size",
+      "expected": 64,
+      "tolerance": 0,
+      "unit": "beams",
+      "formula": "M=64",
+      "operator": "eq"
+    },
+    {
+      "id": "teacher_parameters",
+      "path": "result.teacher_parameters",
+      "description": "Teacher parameters",
+      "expected": 20512,
+      "tolerance": 0,
+      "unit": "parameters",
+      "formula": "Sum of dense, convolutional and GRU tensor sizes",
+      "operator": "eq"
+    },
+    {
+      "id": "student_parameters",
+      "path": "result.student_parameters",
+      "description": "Student parameters",
+      "expected": 3068,
+      "tolerance": 0,
+      "unit": "parameters",
+      "formula": "Sum of compact GRU tensor sizes",
+      "operator": "eq"
+    },
+    {
+      "id": "parameter_compression_ratio",
+      "path": "result.parameter_compression_ratio",
+      "description": "Parameter ratio",
+      "expected": 6.685788787483703,
+      "tolerance": 1e-10,
+      "unit": "×",
+      "formula": "Teacher / student parameter count",
+      "operator": "eq"
+    },
+    {
+      "id": "probe_reduction_pct",
+      "path": "result.probe_reduction_pct",
+      "description": "Five-of-64 scan reduction",
+      "expected": 92.1875,
+      "tolerance": 1e-10,
+      "unit": "%",
+      "formula": "100(64−5)/64; budget, not measured throughput",
+      "operator": "eq"
+    },
+    {
+      "id": "raw_training_windows_used_by_df_student",
+      "path": "result.raw_training_windows_used_by_df_student",
+      "description": "Raw windows used by DF student",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "windows",
+      "formula": "Metadata and teacher only",
+      "operator": "eq"
+    },
+    {
+      "id": "teacher_parameter_changes_after_freeze",
+      "path": "result.teacher_parameter_changes_after_freeze",
+      "description": "Teacher frozen",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "No teacher parameter change during distillation",
+      "operator": "eq"
+    },
+    {
+      "id": "split_group_overlap",
+      "path": "result.split_group_overlap",
+      "description": "Trajectory group overlap",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "groups",
+      "formula": "Train / validation / test groups disjoint",
+      "operator": "eq"
+    },
+    {
+      "id": "all_checks_pass",
+      "path": "result.all_checks_pass",
+      "description": "Internal numerical and split checks",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "See detailed outputs",
+      "operator": "eq"
+    }
+  ],
+  "dataset_schema": "waveflow-deepsense-v1",
+  "dataset_url": "https://www.deepsense6g.net/scenarios/Scenarios%201-9/scenario-8",
+  "dataset_instructions": "Optional measured Scenario 8 input via converter; use --temporal --max-per-group 15 or more consecutive frames (at least 11). Default runs generated trajectories, not real measurements."
+}

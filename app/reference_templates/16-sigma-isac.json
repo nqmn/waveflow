@@ -1,0 +1,357 @@
+{
+  "id": "16-sigma-isac",
+  "template_version": 1,
+  "title": "SiGMA 2026 — multi-modal ISAC",
+  "description": "Synchronized local LiDAR, ideal radar and RF records across moving actor states; fixed RIS codebook, blockage, direct/cascaded channel and normalized gain.",
+  "kind": "Source-inspired simulation",
+  "action": "sigma-isac",
+  "source": "Bian et al. (2026), SiGMA: Site-Grounded Multi-Modal ISAC Data Generation for Environment-Aware Communications, arXiv:2611.20665, 16 Nov 2026 (preprint); code repository Trans-cending/SiGMA.",
+  "source_url": "https://arxiv.org/abs/2611.20665",
+  "limitations": [
+    "Source-derived synchronized-record concept; local parametric scene, not site-grounded CARLA/Sionna ray tracing or imported dataset.",
+    "Source codebook sizes and physical panel dimensions adopted; geometry, speed, wall, quantization and effective propagation simplified. Full complex per-element data and power vectors retained in artifacts.",
+    "Geometric LiDAR prior is not the paper's camera-assisted learned RIS predictor; published NG/Top-5 results are contextual only, not comparable.",
+    "Radar returns are ideal range/Doppler, not actual measured FMCW IQ; no general sensor graph engine."
+  ],
+  "project": {
+    "version": 1,
+    "name": "SiGMA-inspired synchronized ISAC",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": -12,
+        "z": 3,
+        "dx": 30,
+        "dy": 80,
+        "params": {
+          "freqGHz": 60,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 16,
+        "y": 0,
+        "z": 4,
+        "dx": 285,
+        "dy": 80,
+        "params": {
+          "freqGHz": 60,
+          "arraySize": 32,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 180,
+          "sigmaReflectionAmplitude": 0.8
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 0,
+        "y": 4,
+        "z": 1.5,
+        "dx": 540,
+        "dy": 80,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "Wall1",
+        "name": "Wall1",
+        "type": "wall",
+        "x": -1,
+        "y": -3,
+        "z": 0,
+        "dx": 760,
+        "dy": 80,
+        "params": {
+          "endX": 2.8,
+          "endY": -3,
+          "height": 8,
+          "attenuationDb": 100
+        }
+      },
+      {
+        "id": "LID1",
+        "name": "LID1",
+        "type": "lidar",
+        "x": 16,
+        "y": 0,
+        "z": 4,
+        "dx": 30,
+        "dy": 260,
+        "params": {
+          "range": 35,
+          "noiseStd": 0.035
+        }
+      },
+      {
+        "id": "Radar1",
+        "name": "Radar1",
+        "type": "radar",
+        "x": 16,
+        "y": 0,
+        "z": 4,
+        "dx": 30,
+        "dy": 400,
+        "params": {
+          "range": 60,
+          "freqGHz": 77
+        }
+      },
+      {
+        "id": "FEAT1",
+        "name": "FEAT1",
+        "type": "features",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 270,
+        "dy": 260,
+        "params": {
+          "method": "Aligned sensors"
+        }
+      },
+      {
+        "id": "ML1",
+        "name": "ML1",
+        "type": "ml",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 520,
+        "dy": 260,
+        "params": {
+          "model": "Geometric LiDAR prior"
+        }
+      },
+      {
+        "id": "CTL1",
+        "name": "CTL1",
+        "type": "controller",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 760,
+        "dy": 260,
+        "params": {
+          "policy": "RIS candidate ranking"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "LID1-FEAT1-sensor",
+        "source": "LID1",
+        "target": "FEAT1",
+        "sourceHandle": "sensor-out",
+        "targetHandle": "sensor-in"
+      },
+      {
+        "id": "Radar1-FEAT1-sensor",
+        "source": "Radar1",
+        "target": "FEAT1",
+        "sourceHandle": "sensor-out",
+        "targetHandle": "sensor-in"
+      },
+      {
+        "id": "FEAT1-ML1-ml",
+        "source": "FEAT1",
+        "target": "ML1",
+        "sourceHandle": "ml-out",
+        "targetHandle": "ml-in"
+      },
+      {
+        "id": "ML1-CTL1-control",
+        "source": "ML1",
+        "target": "CTL1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      },
+      {
+        "id": "CTL1-RIS1-control",
+        "source": "CTL1",
+        "target": "RIS1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "outdoor",
+      "scenario": 1,
+      "frequencyGHz": 60,
+      "sigmaCodebook": 256,
+      "sigmaVelocityX": 1.4,
+      "sigmaVelocityY": 0,
+      "frames": 24,
+      "frameInterval": 0.25,
+      "sigmaAzFov": 45,
+      "sigmaElFov": 20
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "frame_count",
+      "path": "result.frame_count",
+      "description": "Synchronized timeline length",
+      "expected": 24,
+      "tolerance": 0,
+      "unit": "frames",
+      "formula": "24 frames at Δt=0.25 s",
+      "operator": "eq"
+    },
+    {
+      "id": "physical_elements",
+      "path": "result.physical_elements",
+      "description": "Source panel elements",
+      "expected": 1024,
+      "tolerance": 0,
+      "unit": "elements",
+      "formula": "32×32",
+      "operator": "eq"
+    },
+    {
+      "id": "codebook_size",
+      "path": "result.codebook_size",
+      "description": "Candidate directions",
+      "expected": 256,
+      "tolerance": 0,
+      "unit": "beams",
+      "formula": "16×16 angular grid",
+      "operator": "eq"
+    },
+    {
+      "id": "direct_los_frames",
+      "path": "result.direct_los_frames",
+      "description": "Clear direct-link states",
+      "expected": 1,
+      "tolerance": 0,
+      "unit": "frames",
+      "formula": "At least one LOS state in fixed scene",
+      "operator": "min"
+    },
+    {
+      "id": "direct_nlos_frames",
+      "path": "result.direct_nlos_frames",
+      "description": "Opaque direct-link states",
+      "expected": 1,
+      "tolerance": 0,
+      "unit": "frames",
+      "formula": "At least one blocked state in fixed scene",
+      "operator": "min"
+    },
+    {
+      "id": "synchronized_frames",
+      "path": "result.synchronized_frames",
+      "description": "Sensor/RF frame alignment",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Same frame ID/time and actor state across modalities",
+      "operator": "eq"
+    },
+    {
+      "id": "ng_monotone",
+      "path": "result.ng_monotone",
+      "description": "Normalized gain non-decreasing with scan budget",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "max over larger candidate prefix cannot decrease",
+      "operator": "eq"
+    },
+    {
+      "id": "ng_all_ranked",
+      "path": "result.ng_all_ranked",
+      "description": "Full ranking normalized gain",
+      "expected": 1,
+      "tolerance": 1e-09,
+      "unit": "ratio",
+      "formula": "max(P)/max(P)",
+      "operator": "eq"
+    },
+    {
+      "id": "max_component_sum_relative_error",
+      "path": "result.max_component_sum_relative_error",
+      "description": "Complex cascade consistency",
+      "expected": 0,
+      "tolerance": 1e-09,
+      "unit": "ratio",
+      "formula": "direct + sum of RIS components",
+      "operator": "max"
+    },
+    {
+      "id": "max_coherent_power_relative_error",
+      "path": "result.max_coherent_power_relative_error",
+      "description": "Coherent power consistency",
+      "expected": 0,
+      "tolerance": 1e-09,
+      "unit": "ratio",
+      "formula": "|h_direct+h_RIS|²",
+      "operator": "max"
+    },
+    {
+      "id": "max_label_oracle_relative_error",
+      "path": "result.max_label_oracle_relative_error",
+      "description": "Independent label max-power parity",
+      "expected": 0,
+      "tolerance": 1e-09,
+      "unit": "ratio",
+      "formula": "Oracle is exhaustive max over RIS-only candidate powers",
+      "operator": "max"
+    },
+    {
+      "id": "max_matched_phase_relative_error",
+      "path": "result.max_matched_phase_relative_error",
+      "description": "Matched continuous phase consistency",
+      "expected": 0,
+      "tolerance": 1e-09,
+      "unit": "ratio",
+      "formula": "Constructive phase alignment",
+      "operator": "max"
+    },
+    {
+      "id": "max_normalized_bound_violation",
+      "path": "result.max_normalized_bound_violation",
+      "description": "Normalized power bound",
+      "expected": 0,
+      "tolerance": 1e-09,
+      "unit": "ratio",
+      "formula": "0 ≤ normalized gain ≤ 1",
+      "operator": "max"
+    }
+  ]
+}

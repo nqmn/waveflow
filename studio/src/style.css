@@ -108,3 +108,5 @@
 @media(max-width:760px){.reference-context{gap:5px;padding:6px}.reference-context b{max-width:200px}.reference-context .research-button{font-size:10px;padding:6px}.reference-dialog-body{grid-template-columns:190px minmax(0,1fr)}.reference-dialog-footer>span{font-size:9px}.check-table td:first-child{min-width:145px}}
 .research-phase .phase-display{height:180px;padding:7px}
 .research-phase .phase-display svg{max-width:65%;height:100%;width:auto}
+
+.dataset-note{border:1px solid var(--border);background:var(--panel);padding:12px;margin:10px 0;border-left:3px solid var(--accent);font-size:12px;line-height:1.5}.dataset-note p{margin:6px 0;color:var(--muted)}.dataset-note a{color:var(--accent);display:inline-flex;gap:5px;align-items:center}.dataset-note h3{margin:0 0 6px}

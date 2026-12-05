@@ -1,0 +1,368 @@
+{
+  "id": "13-nazar-gnn",
+  "template_version": 1,
+  "title": "Nazar 2025 — multi-user GNN beamforming",
+  "description": "Train a shared mean-message network to optimize multi-user complex precoding and RIS coefficients; compare identical held-out scenes with and without location.",
+  "kind": "Synthetic research ML",
+  "action": "nazar-gnn",
+  "source": "Nazar, A.M.; Selim, M.Y.; Qiao, D. (2025). Sensors 25(1),75. DOI 10.3390/s25010075, equations 1–16, 19–24, Tables 1–2.",
+  "source_url": "https://doi.org/10.3390/s25010075",
+  "limitations": [
+    "Source-inspired, reduced learned architecture and generated noisy locations; not original SFA3D/KITTI data, weights or 500-epoch training.",
+    "Train-only normalization and identical held-out scenes for location vs pilot-only ablation. Actual improvement can be negative; Table 2's aggregate sweeps are contextual, not thresholds.",
+    "No exact published LMMSE/no-RIS curve reproduction. Sum-rate optimized; minimum-rate reported separately."
+  ],
+  "project": {
+    "version": 1,
+    "name": "Nazar multi-user GNN experiment",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 100,
+        "y": 100,
+        "z": 0,
+        "dx": 22,
+        "dy": 80,
+        "params": {
+          "freqGHz": 5.8,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "RIS1",
+        "name": "RIS1",
+        "type": "ris",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 260,
+        "dy": 80,
+        "params": {
+          "freqGHz": 5.8,
+          "arraySize": 10,
+          "bits": 2,
+          "maxAngle": 90,
+          "normalAngle": 0
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 3,
+        "y": 4,
+        "z": 0,
+        "dx": 500,
+        "dy": 35,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "UE2",
+        "name": "UE2",
+        "type": "ue",
+        "x": 6,
+        "y": 8,
+        "z": 0,
+        "dx": 720,
+        "dy": 35,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "UE3",
+        "name": "UE3",
+        "type": "ue",
+        "x": 10,
+        "y": 2,
+        "z": 1,
+        "dx": 500,
+        "dy": 160,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "UE4",
+        "name": "UE4",
+        "type": "ue",
+        "x": 8,
+        "y": 12,
+        "z": 2,
+        "dx": 720,
+        "dy": 160,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "UE5",
+        "name": "UE5",
+        "type": "ue",
+        "x": 12,
+        "y": 5,
+        "z": 1,
+        "dx": 500,
+        "dy": 285,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "LID1",
+        "name": "LID1",
+        "type": "lidar",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 22,
+        "dy": 420,
+        "params": {
+          "range": 40,
+          "scanRate": 10
+        }
+      },
+      {
+        "id": "FEAT1",
+        "name": "FEAT1",
+        "type": "features",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 240,
+        "dy": 420,
+        "params": {
+          "method": "User coordinates"
+        }
+      },
+      {
+        "id": "ML1",
+        "name": "ML1",
+        "type": "ml",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 460,
+        "dy": 420,
+        "params": {
+          "model": "Location-aware GNN + no-location ablation"
+        }
+      },
+      {
+        "id": "CTL1",
+        "name": "CTL1",
+        "type": "controller",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 680,
+        "dy": 420,
+        "params": {
+          "policy": "Joint beamforming"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-RIS1-rf",
+        "source": "AP1",
+        "target": "RIS1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE1-rf",
+        "source": "RIS1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE2-rf",
+        "source": "RIS1",
+        "target": "UE2",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE3-rf",
+        "source": "RIS1",
+        "target": "UE3",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE4-rf",
+        "source": "RIS1",
+        "target": "UE4",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "RIS1-UE5-rf",
+        "source": "RIS1",
+        "target": "UE5",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "LID1-FEAT1-sensor",
+        "source": "LID1",
+        "target": "FEAT1",
+        "sourceHandle": "sensor-out",
+        "targetHandle": "sensor-in"
+      },
+      {
+        "id": "FEAT1-ML1-ml",
+        "source": "FEAT1",
+        "target": "ML1",
+        "sourceHandle": "ml-out",
+        "targetHandle": "ml-in"
+      },
+      {
+        "id": "ML1-CTL1-control",
+        "source": "ML1",
+        "target": "CTL1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      },
+      {
+        "id": "CTL1-RIS1-control",
+        "source": "CTL1",
+        "target": "RIS1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 5.8,
+      "nazarSeed": 42,
+      "nazarDownlinkDbm": 20,
+      "nazarUplinkDbm": 5,
+      "nazarNoiseDbm": -100,
+      "nazarRicianK": 10,
+      "nazarPilotLength": 15,
+      "gnn_antennas": 8,
+      "gnn_elements": 100,
+      "gnn_pilots": 15,
+      "gnn_epochs": 60,
+      "gnn_train_scenes": 128,
+      "gnn_test_scenes": 32,
+      "gnn_downlink_dbm": 20,
+      "gnn_uplink_dbm": 5,
+      "gnn_noise_dbm": -100,
+      "gnn_location_noise_m": 0.25,
+      "gnn_position_jitter_m": 12
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "RIS1",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "antennas",
+      "path": "result.antennas",
+      "description": "Source BS antenna count",
+      "expected": 8,
+      "tolerance": 0,
+      "unit": "antennas",
+      "formula": "Table 1",
+      "operator": "eq"
+    },
+    {
+      "id": "ris_elements",
+      "path": "result.ris_elements",
+      "description": "Source RIS elements",
+      "expected": 100,
+      "tolerance": 0,
+      "unit": "elements",
+      "formula": "Table 1",
+      "operator": "eq"
+    },
+    {
+      "id": "users",
+      "path": "result.users",
+      "description": "Source UE count",
+      "expected": 5,
+      "tolerance": 0,
+      "unit": "users",
+      "formula": "Table 1",
+      "operator": "eq"
+    },
+    {
+      "id": "pilot_slots",
+      "path": "result.pilot_slots",
+      "description": "Source orthogonal pilot slots",
+      "expected": 15,
+      "tolerance": 0,
+      "unit": "slots",
+      "formula": "Table 1",
+      "operator": "eq"
+    },
+    {
+      "id": "max_power_excess",
+      "path": "result.max_power_excess",
+      "description": "Downlink power constraint",
+      "expected": 0,
+      "tolerance": 1e-10,
+      "unit": "W",
+      "formula": "Σ ||wᵤ||² ≤ P_d",
+      "operator": "max"
+    },
+    {
+      "id": "max_unit_modulus_error",
+      "path": "result.max_unit_modulus_error",
+      "description": "RIS unit-modulus constraint",
+      "expected": 0,
+      "tolerance": 1e-10,
+      "unit": "ratio",
+      "formula": "|φₙ|=1",
+      "operator": "max"
+    },
+    {
+      "id": "max_precoder_permutation_error",
+      "path": "result.max_precoder_permutation_error",
+      "description": "Per-user equivariance residual",
+      "expected": 0,
+      "tolerance": 1e-10,
+      "unit": "",
+      "formula": "Permute inputs; outputs follow same permutation",
+      "operator": "max"
+    },
+    {
+      "id": "max_ris_permutation_error",
+      "path": "result.max_ris_permutation_error",
+      "description": "RIS invariance residual",
+      "expected": 0,
+      "tolerance": 1e-10,
+      "unit": "",
+      "formula": "Permute users; shared phase vector remains invariant",
+      "operator": "max"
+    },
+    {
+      "id": "held_out_fingerprints_differ",
+      "path": "result.held_out_fingerprints_differ",
+      "description": "Training and held-out inputs differ",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Independent spawned RNG streams and fingerprints",
+      "operator": "eq"
+    }
+  ]
+}

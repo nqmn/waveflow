@@ -1,0 +1,214 @@
+{
+  "id": "14-deepsense-lidar",
+  "template_version": 1,
+  "title": "DeepSense 6G — measured-beam prediction",
+  "description": "Evaluate a reproducible beam-ranker on user-imported LiDAR scans and measured 64-beam powers with sequence-disjoint splits.",
+  "kind": "External dataset",
+  "action": "deepsense",
+  "source": "Jiang, Charan & Alkhateeb. IEEE WCL, DOI 10.1109/LWC.2022.3219409; DeepSense 6G Scenario 8 and public author reproduction repository.",
+  "source_url": "https://doi.org/10.1109/LWC.2022.3219409",
+  "limitations": [
+    "Dataset is not shipped; no synthetic scores are presented as DeepSense results.",
+    "V2I beam prediction, not measured RIS or pedestrian sensing. Original authors' 58.4% Top-1 and 94.9% Top-5 current-beam results are contextual, not pass thresholds for a different model or subset.",
+    "User-imported provenance is unverified; the source code license is not permission to redistribute data. No test group may be shared with training or validation."
+  ],
+  "project": {
+    "version": 1,
+    "name": "DeepSense 6G LiDAR measured beam prediction",
+    "nodes": [
+      {
+        "id": "AP1",
+        "name": "AP1",
+        "type": "ap",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 30,
+        "dy": 80,
+        "params": {
+          "freqGHz": 60,
+          "powerDbm": 20,
+          "bandwidthMHz": 20
+        }
+      },
+      {
+        "id": "UE1",
+        "name": "UE1",
+        "type": "ue",
+        "x": 8,
+        "y": 8,
+        "z": 0,
+        "dx": 550,
+        "dy": 80,
+        "params": {
+          "noiseFigureDb": 5
+        }
+      },
+      {
+        "id": "LID1",
+        "name": "LID1",
+        "type": "lidar",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 30,
+        "dy": 280,
+        "params": {
+          "range": 40,
+          "scanRate": 10
+        }
+      },
+      {
+        "id": "FEAT1",
+        "name": "FEAT1",
+        "type": "features",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 250,
+        "dy": 280,
+        "params": {
+          "method": "Measured LiDAR ranges"
+        }
+      },
+      {
+        "id": "ML1",
+        "name": "ML1",
+        "type": "ml",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 470,
+        "dy": 280,
+        "params": {
+          "model": "Beam classifier"
+        }
+      },
+      {
+        "id": "CTL1",
+        "name": "CTL1",
+        "type": "controller",
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "dx": 690,
+        "dy": 280,
+        "params": {
+          "policy": "64-beam ranking"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "AP1-UE1-rf",
+        "source": "AP1",
+        "target": "UE1",
+        "sourceHandle": "rf-out",
+        "targetHandle": "rf-in"
+      },
+      {
+        "id": "LID1-FEAT1-sensor",
+        "source": "LID1",
+        "target": "FEAT1",
+        "sourceHandle": "sensor-out",
+        "targetHandle": "sensor-in"
+      },
+      {
+        "id": "FEAT1-ML1-ml",
+        "source": "FEAT1",
+        "target": "ML1",
+        "sourceHandle": "ml-out",
+        "targetHandle": "ml-in"
+      },
+      {
+        "id": "ML1-CTL1-control",
+        "source": "ML1",
+        "target": "CTL1",
+        "sourceHandle": "control-out",
+        "targetHandle": "control-in"
+      }
+    ],
+    "settings": {
+      "engine": "lightris",
+      "seed": 42,
+      "sweepAlgorithm": "coarse-fine",
+      "fov": 60,
+      "step": 10,
+      "pathAlgorithm": "dijkstra",
+      "environment": "indoor",
+      "scenario": 1,
+      "frequencyGHz": 60
+    },
+    "selection": {
+      "ap": "AP1",
+      "ris": "",
+      "ue": "UE1"
+    }
+  },
+  "checks": [
+    {
+      "id": "dataset_ready",
+      "path": "result.dataset_ready",
+      "description": "Dataset parsed and evaluated",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Valid locally attached scan / measurement pairs",
+      "operator": "eq"
+    },
+    {
+      "id": "evaluated",
+      "path": "result.evaluated",
+      "description": "Evaluation performed",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Train / validation / test inference completes",
+      "operator": "eq"
+    },
+    {
+      "id": "group_overlap_count",
+      "path": "result.group_overlap_count",
+      "description": "Capture group overlap",
+      "expected": 0,
+      "tolerance": 0,
+      "unit": "groups",
+      "formula": "Distinct train, validation and test groups",
+      "operator": "eq"
+    },
+    {
+      "id": "oracle_labels_valid",
+      "path": "result.oracle_labels_valid",
+      "description": "Measured-power oracle labels valid",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "argmax of complete 64-power vector",
+      "operator": "eq"
+    },
+    {
+      "id": "top5_at_least_top1",
+      "path": "result.top5_at_least_top1",
+      "description": "Top-5 includes Top-1",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "Top-5 accuracy ≥ Top-1 accuracy",
+      "operator": "eq"
+    },
+    {
+      "id": "normalized_powers_valid",
+      "path": "result.normalized_powers_valid",
+      "description": "Normalized selected power bound",
+      "expected": true,
+      "tolerance": 0,
+      "unit": "",
+      "formula": "0 ≤ selected / optimum ≤ 1",
+      "operator": "eq"
+    }
+  ],
+  "dataset_required": true,
+  "dataset_schema": "waveflow-deepsense-v1",
+  "dataset_url": "https://www.deepsense6g.net/scenarios/Scenarios%201-9/scenario-8",
+  "dataset_instructions": "Download the dataset from its provider and use tools/deepsense_to_waveflow.py to create a bounded JSON file. Attach it through Import dataset. The original paper data and model are not bundled."
+}

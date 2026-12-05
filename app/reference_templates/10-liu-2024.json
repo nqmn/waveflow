@@ -5,7 +5,7 @@
   "description": "Reproduce analytical and numerical quantization beam angles, Fig. 4 sweep, and map-fusion codebook construction.",
   "kind": "Published model",
   "action": "liu2024",
-  "source": "Yihong Liu, Xingyu Gao and Jie Zhang (2024), DOI 10.1109/LWC.2024.3388273, Fig. 2 and Fig. 4; repository PDF examples/script/content.pdf.",
+  "source": "Yihong Liu, Feifei Gao and Lei Zhang (2024), DOI 10.1109/LWC.2024.3388273, Fig. 2 and Fig. 4; repository PDF examples/script/content.pdf.",
   "source_url": "https://doi.org/10.1109/LWC.2024.3388273",
   "limitations": [
     "Uses the repository's examples/script/content.pdf.",

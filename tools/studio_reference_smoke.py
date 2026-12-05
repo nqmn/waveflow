@@ -14,6 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--chromium")
     parser.add_argument("--screenshots", action="store_true")
+    parser.add_argument("--start", type=int, default=1, help="Only refresh screenshots at/after this template number")
     args = parser.parse_args()
     from playwright.sync_api import sync_playwright
     from werkzeug.serving import make_server
@@ -36,7 +37,7 @@ def main():
             page.locator(".react-flow__node").first.wait_for()
 
             def shot(name):
-                if args.screenshots:
+                if args.screenshots and (name=="00-library" or int(name[:2])>=args.start):
                     out.mkdir(parents=True, exist_ok=True)
                     page.wait_for_timeout(200)
                     page.screenshot(path=str(out / (name + ".jpg")), type="jpeg", quality=72)
@@ -52,7 +53,7 @@ def main():
                 if i == 0:
                     shot("00-library")
                 button("Load template", dialog).click()
-                if i in (3, 4):
+                if i in (3, 4, 12, 15, 16):
                     button("Schematic", page.locator(".workspace-tabs")).click()
                     shot(t["id"] + "-schematic")
                 with page.expect_response(lambda r: r.url.endswith("/studio/api/run") and r.request.method == "POST", timeout=60000) as event:
@@ -66,13 +67,16 @@ def main():
                 result = r.json()
                 assert r.ok, result
                 assert not result["modified"], result
-                passed = i not in (8, 10)
+                status = "data_required" if i in (13,16) else "fail" if i in (8,10) else "pass"
+                assert result["status"] == status, result["checks"]
+                passed = status == "pass"
                 assert result["passed"] == passed
+                label = "DATA REQUIRED" if status=="data_required" else status.upper()
                 page.locator(".validation-section").wait_for()
-                page.locator(".research-actions .reference-badge").get_by_text("PASS" if passed else "FAIL", exact=True).wait_for()
+                page.locator(".research-actions .reference-badge").get_by_text(label, exact=True).wait_for()
                 page.locator(".research-view").evaluate("(el)=>el.scrollTop=0")
                 shot(t["id"] + "-validation")
-                if i in (0, 3, 4, 5, 6, 9, 10):
+                if i in (0, 3, 4, 5, 6, 9, 10, 11, 12, 14, 15):
                     plot = page.locator(".research-view").get_by_text("RIS phase matrix", exact=True)
                     chart = page.locator(".research-view svg").filter(has=page.locator("line"))
                     if chart.count():
@@ -94,7 +98,31 @@ def main():
                     event.value.save_as(str(path))
                     bundle = json.loads(path.read_text())
                     assert bundle["report"]["passed"] is False
-                print("PASS browser:", t["id"], "validation", "PASS" if passed else "FAIL (expected mismatch)", flush=True)
+                if i in (13,16):
+                    import runpy
+                    fixture_file, func = ("test_studio_deepsense.py","analytical_dataset") if i==13 else ("test_studio_jrdb.py","synthetic_project")
+                    fixture = runpy.run_path(str(out.parents[2] / "tests" / fixture_file))[func]()
+                    dataset = fixture.get("dataset",fixture)
+                    fixture_path = Path(temp)/f"{t['id']}-fixture.json"
+                    fixture_path.write_text(json.dumps(dataset))
+                    page.get_by_label("Dataset JSON file").set_input_files(str(fixture_path))
+                    button("Replace dataset").wait_for()
+                    with page.expect_response(lambda r:r.url.endswith("/studio/api/templates/validate") and r.request.method=="POST",timeout=60000) as event:
+                        button("Validate results").click()
+                    report = event.value.json()
+                    assert report["status"]=="fixture_only" and report["run"]["result"]["evaluated"],report
+                    page.locator(".research-actions .reference-badge").get_by_text("FIXTURE ONLY",exact=True).wait_for()
+                    page.locator(".research-view").evaluate("(el)=>el.scrollTop=0")
+                    shot(t["id"]+"-fixture")
+                    with page.expect_download() as event:
+                        button("Save project",page.locator(".menubar")).click()
+                    path = Path(temp)/f"{t['id']}-project.json"
+                    event.value.save_as(str(path))
+                    assert json.loads(path.read_text())["dataset"]==dataset
+                    page.locator(".menubar input[type=file]").set_input_files(str(path))
+                    button("Replace dataset").wait_for()
+                    assert page.locator(".reference-context").get_by_text(t["title"],exact=True).count()==1
+                print("PASS browser:", t["id"], "validation", label, flush=True)
             assert not errors, errors
             browser.close()
     finally:
