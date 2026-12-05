@@ -3176,3 +3176,26 @@ Change budget: graph dispatcher and three isolated handler modules, Studio UI ca
 - All 26 palette types have handlers. All 22 original references pass their expected regression checks; browser validation preserves 18 PASS, 2 paper discrepancies (09/11), and 2 DATA REQUIRED (14/17). General graph tests cover 16 original graphs, one SiGMA copy with explicit known-target association, and five native RF subgraphs; specialized paper models remain reference-scoped.
 - Production Vite/Classic build, wheel inclusion, general Studio browser regression, all 22 reference browser workflows, eight graph browser evidence checks (including frozen inference) and screenshot captures passed.
 - Hosted GitHub Actions results and hardware/measurement validation are separate from the local regression; no deployment or main-branch merge is in scope.
+
+## Task: Full component-based reference template migration
+Mode: Standard
+Risk: High (shared graph runtime, catalog and CI)
+Confidence: Guarded
+Operational risk: Broad / Partial — explicit user request
+Affected: Studio graph registry, reference catalog, native research adapters, frontend templates, regression, docs, screenshots and CI.
+Consumers: Studio GUI/API/CLI, all 22 reference experiments.
+Rollback plan: Revert scoped migration commits on the feature branch; retain untouched original reference JSON fixtures and existing numerical methods.
+Change budget: isolated RF, sensing, specialized model, CSI adapters; minimal extraction of reusable numerical stages; migration/validation and frontend integration; tests and evidence, docs/CI. No production deployment or main merge.
+
+### Steps
+- [x] Audit all 22 manifests, numerical kernels, graph contracts and validation routes; capture pre-migration baseline from the unchanged feature branch.
+- [x] Migrate each editable reference to typed execution blocks with original checks unchanged.
+- [x] Compare original and migrated numerical results, missing-data states, and independently frozen checks; run full regression and authenticated browser workflows.
+- [x] Refresh screenshots/docs/CI and prepare scoped commits.
+
+### Review
+- All 22 editable projects migrated using 18 additional reusable component types (44 total). Reference JSON fixtures unchanged. Graph-only validation consumes their actual result artifacts.
+- Pre-migration snapshot (component-engine tree published at 7348f973): all 198 criterion records and 2,268 numeric result leaves exactly equal, maximum absolute/relative difference 0; 260 other result leaves equal; 15 elapsed-time measurements excluded. 18 PASS, two known discrepancies, two DATA REQUIRED; measured-data and fixtures remain distinguished.
+- Full regression 1,069 passed, 1 skipped, 2 pre-existing warnings; 47 new tests. Browser reference 22/22, graph smoke eight stages, wizard 12/12, frontend typecheck/build and wheel inclusion passed.
+- 71 authenticated browser screenshots refreshed; report in docs/studio/template-migration-parity.json. No production deployment or main merge; hosted CI status separate.
+- Specialized methods remain bounded batch algorithms, not arbitrary continuous feedback, general coherent/serial propagation or proof of new measured accuracy.

@@ -1,4 +1,4 @@
-name: Studio build, component graph and access regression
+name: Studio build, component and template parity regression
 
 on:
   push:
@@ -47,6 +47,9 @@ jobs:
               for path in ('app/auth.py', 'app/templates/login.html', 'app/templates/access.html',
                            'app/studio_graph.py', 'app/studio_graph_rf.py',
                            'app/studio_graph_sensors.py', 'app/studio_graph_ml.py',
+                           'app/studio_graph_research_rf.py', 'app/studio_graph_research_sensing.py',
+                           'app/studio_graph_research_ml.py', 'app/studio_graph_research_csi.py',
+                           'app/studio_template_migration.py',
                            'app/static/access.css', 'app/static/classic.css', 'app/static/studio/index.html'):
                   assert path in files, path
           PY
@@ -64,3 +67,4 @@ jobs:
           python tools/studio_graph_smoke.py
           python tools/studio_smoke.py
           python tools/studio_reference_smoke.py
+          python tools/studio_wizard_smoke.py

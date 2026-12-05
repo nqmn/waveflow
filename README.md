@@ -54,9 +54,9 @@ Open **http://127.0.0.1:5000/studio/** and sign in with the administrator's emai
 
 [Access management guide and screenshots](docs/STUDIO.md#required-sign-in-and-administrator-access) · [Ubuntu HTTPS deployment and administrator bootstrap](INSTALL.md#one-click-ubuntu-server-installation-apache)
 
-Studio combines a node-based schematic editor, physical environment, RF simulation, result inspection and a bottom WaveFlow terminal. It uses the existing Python simulation engine, not a JavaScript approximation. The standalone ML workflow can generate RF datasets from the current canvas scenario or independent native builders, inspect and export CSV/JSON, train models, and run frozen-model inference without an external application. A CSI time-series mode supports complex-channel history windows, held-out forecasting and predictive RIS policy references. **Run graph** executes all 26 palette component types through a typed, bounded directed acyclic graph, including sensor observations, ML prediction, validated RIS commands and native RF metrics. Frozen paper-specific experiments retain their own validation.
+Studio combines a node-based schematic editor, physical environment, RF simulation, result inspection and a bottom WaveFlow terminal. It uses the existing Python simulation engine, not a JavaScript approximation. The standalone ML workflow can generate RF datasets from the current canvas scenario or independent native builders, inspect and export CSV/JSON, train models, and run frozen-model inference without an external application. A CSI time-series mode supports complex-channel history windows, held-out forecasting and predictive RIS policy references. **Run graph** executes all 44 palette component types through a typed, bounded directed acyclic graph, including sensor observations, ML prediction, validated RIS commands and native RF metrics. All 22 reference templates now load as modular executable graphs. Validation consumes their actual graph result against the unchanged frozen expected checks; no separate paper-specific dispatcher is required.
 
-**[Studio user guide with screenshots](docs/STUDIO.md)** · **[22 reproducible reference experiments](docs/STUDIO_TEMPLATES.md)** · **[Component graph engine](docs/STUDIO_GRAPH.md)** · **[Component coverage and roadmap](docs/STUDIO_COMPONENTS.md)** · **[INSTALL.md](INSTALL.md)**
+**[Studio user guide with screenshots](docs/STUDIO.md)** · **[22 reproducible reference experiments](docs/STUDIO_TEMPLATES.md)** · **[Component graph engine](docs/STUDIO_GRAPH.md)** · **[Template migration parity audit](docs/STUDIO_TEMPLATE_MIGRATION.md)** · **[Component coverage and roadmap](docs/STUDIO_COMPONENTS.md)** · **[INSTALL.md](INSTALL.md)**
 
 Full installation options: **[INSTALL.md](INSTALL.md)**  
 Step-by-step tutorials: **[TUTORIAL.md](TUTORIAL.md)**
@@ -75,7 +75,7 @@ Step-by-step tutorials: **[TUTORIAL.md](TUTORIAL.md)**
 | **Streaming** | Per-chunk BER, SER, throughput, and Shannon capacity over active RIS links |
 | **Interface** | Interactive CLI, Typer/Rich terminal UI (`waveflow ui`), optional Studio GUI (`waveflow web`), Python API, headless scenario runner |
 | **Studio graph** | Typed RF, sensor, dataset, ML and control artifacts; deterministic DAG scheduling, native execution, per-node evidence and JSON/CSV export |
-| **Validation** | 14-section physics validation suite, 66 physics checks; 1,022 passing pytest checks (1 skipped) in the component-engine regression |
+| **Validation** | 14-section physics validation suite, 66 physics checks; 1,069 passing pytest checks (1 skipped) in the full template-migration regression |
 | **MATLAB** | Optional bridge for far-field beam pattern plots and phase visualisation |
 
 ## Channel Engines

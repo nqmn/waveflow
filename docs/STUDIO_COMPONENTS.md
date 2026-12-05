@@ -1,6 +1,6 @@
 # WaveFlow Studio — component coverage
 
-All 26 palette types have a typed graph execution contract. Context markers
+All 44 palette types have a typed graph execution contract. Context markers
 participate in scene geometry; they do not manufacture signal artifacts.
 See [the graph execution guide](STUDIO_GRAPH.md) for instructions, limits and
 evidence. No external ML framework service or live hardware is required.
@@ -12,9 +12,17 @@ evidence. No external ML framework service or live hardware is required.
 | RF Source, Amplifier/LNA, RF Filter, Attenuator, RF Receiver (5) | Native scikit-rf matched, frequency-independent cascade with noise and gain. |
 | LiDAR, Camera, Radar (3) | Synthetic observations or bounded local JSON replay. Camera approximates geometric bearing, not RGB imagery; radar is ideal range/Doppler. |
 | Data Input, Dataset Generator, Preprocessing, ML Predictor, Prediction Output (5) | Per-node datasets, native builders, canvas and temporal CSI, causal windows, train/holdout and frozen numerical inference, output sink. |
-| ML Inference, Beam Controller (2) | Existing synthetic LiDAR detector or explicit known-target geometric prior; validated position or numeric azimuth to RIS command. Specialized paper models remain reference-scoped. |
+| ML Inference, Beam Controller (2) | Existing synthetic LiDAR detector or explicit known-target geometric prior; validated position or numeric azimuth to RIS command. Specialized study models now have separate reusable research components. |
 | Beam Sweep, Codebook, Phase Controller (3, new) | Native linear/coarse-fine/hierarchical/DE search; angle candidates; explicit/connected/indexed/fixed-panel steering commands. |
 | RF Metrics, Waveform Analysis, Path Selection (3, new) | Native RF metrics as tabular artifacts, OFDM analysis and advisory native path search. |
+
+
+| RF Analysis, SDR Measurement Replay, EVM/BER Analysis, Binary Quantization Analysis (4) | Wire native RF routes to configured beam/panel/LOS/AoA studies or replay explicit measured EVM/RSSI; fixed binary-array benchmark. |
+| LiDAR Study Source, Calibrated LiDAR Detector, Sensor/Beam Evaluation (3) | Synthetic study observation and fitted/calibrated classifier; localization, finite tracking or learned-beam benchmark with wired RF. |
+| ISAC Trajectory, LiDAR Series, Radar Series, Codebook Evaluation (4) | Synchronized finite trajectory observations and explicit candidate-codebook scoring. |
+| Connected Multiuser Geometry, Multiuser Channel Audit, Multiuser GNN Trainer (3) | Resolve wired receiver set and calculate multiuser equations or train/evaluate synthetic GNN with original holdout. |
+| Research Dataset, Beam Ranking Model, Pedestrian Phase Model (3) | Local dataset or explicit synthetic input; measured beam ranking, bounded distillation and pedestrian/phase batch evaluation. |
+| CSI Policy (1) | Causal prepared CSI plus held-out predictor artifacts, optional raw and same-split ablation; independent policy/oracle score. |
 
 Implementation: [backend graph contract](../app/studio_graph.py),
 [RF adapters](../app/studio_graph_rf.py), [sensor adapters](../app/studio_graph_sensors.py),
@@ -28,7 +36,7 @@ Implementation: [backend graph contract](../app/studio_graph.py),
 | P0 | RF fidelity | Serial RIS links, coherent combining, explicit complex tensors, arbitrary per-element signal propagation and phase strategies. The fixed-panel ideal far-field diagnostic is separate from link SNR. |
 | P1 | Stateful simulation | Scheduled time steps, mobility, feedback, beam tracking, adaptive power/rate and ARQ, with explicit delay and state. The current runtime rejects cycles. |
 | P1 | Baseband and S-parameters | Typed TX/RX complex sample streams, propagation and modulation; Touchstone, mismatch and frequency-dependent stages. Current OFDM node performs native analysis. |
-| P1 | Generalized ML and sensing | Specialized paper models with exact data contracts, real measured held-out datasets, calibrated image/depth and sensor fusion estimators; observations alone do not establish fusion accuracy. |
+| P1 | Generalized ML and sensing | Additional paper methods, authentic measured held-out datasets, calibrated image/depth and general sensor fusion estimators; observations alone do not establish fusion accuracy. |
 | P2 | Native beam predictor registry | Expose trusted predictor weights and every native algorithm with explicit fallback evidence. The generic graph sweep offers four native algorithms, not the complete native ML registry. |
 | P2 | Experiment runner | Flexible graph parameter sweeps, repeated seeds, uncertainty and baseline comparison suitable for publication. Native dataset builders currently provide bounded sweeps. |
 
@@ -38,3 +46,5 @@ Generic ML Predictor supports Decision Tree, Random Forest, k-NN and MLP
 ONNX or PyTorch imports. Native beam-predictor models have a distinct interface
 and are not interchangeable with generic models. For paper-specific claims use
 the [frozen reference experiments](STUDIO_TEMPLATES.md).
+
+See the [22-template numerical parity audit](STUDIO_TEMPLATE_MIGRATION.md) for original vs migrated results. The original scientific methods are reused; complex internal algorithms may remain atomic batch blocks.

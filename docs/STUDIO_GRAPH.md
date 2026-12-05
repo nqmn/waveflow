@@ -1,8 +1,7 @@
 # Universal component execution engine
 
 Studio executes a typed, finite component graph using the existing Python
-simulator. All 26 palette types have handlers; editable graphs and frozen
-research references intentionally have different meanings.
+simulator. All 44 palette types have handlers, including 18 reusable research components for all 22 migrated reference templates. Frozen expected values remain separate from the editable graphs.
 
 ## Quick start
 
@@ -100,11 +99,10 @@ is available in Studio's bounded CLI.
 
 ## Verification and references
 
-All 22 frozen templates retain the original simulation and validation.
-The graph regression tests 16 intact editable graphs, one explicitly
-associated SiGMA copy, and native RF subgraphs of five specialized references
-whose paper models are not interchangeable with the generic engine.
-See [reference compatibility matrix](STUDIO_TEMPLATES.md#component-graph-compatibility)
+All 22 reference templates load as migrated component graphs, execute through
+the same scheduler and retain the original calculation methods. Validation reads
+the actual connected research-result output against the unchanged frozen targets.
+See [the migration parity audit](STUDIO_TEMPLATE_MIGRATION.md), [reference guide](STUDIO_TEMPLATES.md)
 and [component coverage](STUDIO_COMPONENTS.md). Screenshots above are captured
 from real authenticated browser execution, not mockups. To reproduce:
 
