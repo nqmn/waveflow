@@ -2,6 +2,21 @@
 
 An experimental browser workspace for designing, simulating and inspecting RIS-assisted wireless systems. Studio uses WaveFlow's existing Python runtime and is available on the feature branch, not the published 2.0 release.
 
+## Studio appearance
+
+The refreshed workbench uses a cobalt header, compact metric cards, separated
+canvas/inspector surfaces, a consistent light and dark theme, and short
+transitions for controls, dialogs and instrument views. The header signal
+animation runs only while a simulation request is in flight; it is not an RF
+measurement or a percentage-complete estimate. Operating-system reduced-motion
+preferences disable decorative animation. Graph coordinates, typed port colours,
+project files and numerical models are unchanged.
+
+[Light workspace](studio/visual/01-light-workspace.jpg) ·
+[Dark workspace](studio/visual/02-dark-workspace.jpg) ·
+[3D scene](studio/visual/03-dark-scene.jpg) ·
+[Reference library](studio/visual/06-reference-library.jpg)
+
 ## New Project: Guided Wizard
 
 Click **New** to choose **Guided Wizard**, **Reference Templates**, or
@@ -20,9 +35,9 @@ ML settings are available in the canvas properties. On reference projects,
 use **Run simulation → Validate results**. A known published discrepancy,
 such as Johari's two BER checks, is not treated as a pass.
 
-![New Project options](studio/wizard/01-new-project.jpg)
+![New Project options](studio/visual/04-new-project.jpg)
 
-![Guided Wizard workflow selection](studio/wizard/02-workflows.jpg)
+![Guided Wizard workflow selection](studio/visual/05-guided-workflows.jpg)
 
 Browser regression: start Studio, install Playwright and Chromium, then run
 `python tools/studio_wizard_smoke.py http://127.0.0.1:5000/studio/`.
@@ -30,7 +45,7 @@ Browser regression: start Studio, install Playwright and Chromium, then run
 ## 1. Start
 
 ```bash
-git clone -b feat/waveflow-studio-v2.1 https://github.com/nqmn/waveflow.git
+git clone -b feat/studio-visual-refresh https://github.com/nqmn/waveflow.git
 cd waveflow
 pip install -e ".[web]"
 waveflow web
@@ -40,7 +55,7 @@ Open [http://127.0.0.1:5000/studio/](http://127.0.0.1:5000/studio/). The origina
 
 ## 2. Build a project
 
-![Studio schematic and component inspector](studio/01-schematic.jpg)
+![Studio schematic and component inspector](studio/visual/01-light-workspace.jpg)
 
 - **Left:** search the component library; drag blocks onto the schematic or click to add them.
 - **Centre:** connect matching coloured ports. Drag to rearrange; zoom, pan, snap to grid and use the minimap.

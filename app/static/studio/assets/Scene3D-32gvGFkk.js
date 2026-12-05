@@ -1,4 +1,4 @@
-import{r as Cr,j as vi}from"./index-CRH6n-Fd.js";/**
+import{r as Cr,j as vi}from"./index-CZ9BwPZc.js";/**
  * @license
  * Copyright 2010-2025 Three.js Authors
  * SPDX-License-Identifier: MIT

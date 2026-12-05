@@ -88,6 +88,8 @@ benchmarks, or dataset tools that are not intended for automated pytest runs.
 
 ## 2. Coverage by Validation Category
 
+Visual refresh browser smoke: `python tools/studio_visual_smoke.py --screenshots` verifies the production frontend with the real local API, actual in-flight animation and Connect metrics, light/dark styling, 2D/3D, wizard, reference library, wire insertion, undo/redo, dock controls and reduced-motion settings at desktop and narrower widths. It captures visual evidence in `docs/studio/visual`; no physical or ML accuracy claim is implied.
+
 Studio browser smoke: `python tools/studio_smoke.py` (optional Playwright/Chromium) exercises the real GUI and API, inspector history, wire insertion, project import/export, terminal allowlist, and views. Add `--screenshots` to refresh the guide images.
 
 Reference template browser smoke: `python tools/studio_reference_smoke.py --screenshots` loads, runs and validates all 22 templates with the real GUI/API, exports evidence and refreshes the research guide images. See [reference experiments](../docs/STUDIO_TEMPLATES.md). Expected paper benchmark FAILs and DATA REQUIRED states are data-level outcomes asserted by passing pytest tests. DeepSense/JRDB import tests use labelled analytical fixtures, not acquired measurements. Exact paper model training, live sensors, and authentic measured-data validation remain open.

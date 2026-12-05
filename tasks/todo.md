@@ -3101,3 +3101,28 @@ Rollback plan: Installer removes only its own newly-created Apache and service c
 - Full regression: 923 passed, 1 skipped, 2 warnings. 34 focused pytest cases passed (20 new, 14 existing), plus five live Chromium checks including the prefixed simulation API, reference API, lazy 3D chunk and Classic API. No page errors or same-origin requests escaping the mount.
 - Actual root apt/systemd/Apache deployment, external DNS/TLS and authenticated access need to be verified on the target server. Basic Auth is not tenant isolation; no anonymous-public deployment implied. PyTorch/CV/MATLAB remain optional.
 - The old standalone Studio smoke harness predates the New Project wizard and stalls where its legacy New sequence leaves the modal open; the new mounted browser test passes. Unrelated harness not changed.
+
+## Task: Studio visual refresh
+Mode: Standard
+Risk: Low (presentation-only CSS and a busy-state attribute)
+Confidence: Stable (build and browser verification passed)
+Operational risk: Contained / Trivial
+Affected: Studio shell, component palette, canvas framing, inspector, instruments, dialogs and compiled Studio assets.
+Consumers: Existing Studio workflows; no API, project format, rendering geometry, physics, deployment or Classic changes.
+Rollback plan: Revert the feature-branch commit and serve the previous bundled assets.
+Change budget: Studio CSS, one presentation attribute, existing compiled bundle, focused browser smoke, screenshot evidence and task documentation.
+[A: The supplied dashboard is visual inspiration, not a layout to copy. Keep the engineering-first three-pane workspace, existing dark theme and actual RF/ML data.]
+
+### Steps
+- [x] Inspect uploaded reference and current Studio 2.1 on the latest wizard/installer branch.
+- [x] Apply original WaveFlow design tokens, surface hierarchy, accessible motion and consistent dialogs.
+- [x] Build and verify actual browser interactions, prefixed routing, light/dark themes and reduced motion.
+- [x] Capture current screenshots and prepare the scoped feature-branch commit.
+
+
+### Review
+- Production TypeScript/Vite build passed. No new dependency or runtime-heavy animation library.
+- Real Chromium visual smoke passed: actual in-flight indicator, real numerical Connect metrics, light/dark, 2D/3D, wizard, reference catalog, wire insertion, undo/redo, dock collapse/expand, and reduced motion at 1024px. Six screenshots captured.
+- All 12 Guided Wizard cases and the 390px wizard regression passed. Johari still retains its expected published BER discrepancy; a passing browser test is not a passing physical benchmark.
+- Mounted browser smoke passed all five checks including prefixed API, lazy 3D assets and Classic. Focused Studio API/prefix/installer regression: 34 passed, one existing pytest deprecation warning.
+- No backend, model, graph coordinate, deployment or public API change. Vite still warns about the existing large JS chunks. Main/production deployment was not touched; the compact desktop CAD layout remains horizontal below 650px, as before.
