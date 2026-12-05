@@ -37,6 +37,8 @@ signal [AP RIS UE]             Show selected link metrics (alias: connect)
 waveform [AP RIS UE]           Run OFDM analysis
 cascade                        Analyze wired RF cascade
 graph-run                      Execute typed wired component graph
+temporal-run                   Execute finite temporal graph (project temporal_config)
+experiment-run                 Execute a bounded study (project experiment_config)
 validate                       Validate topology using WaveFlow
 single-beam / phase-compare / simris-reference    Research calculations
 multi-select / cooperative                        Multi-RIS reference models
@@ -414,12 +416,18 @@ def run_project(data):
     action = data.get("action")
     if not isinstance(action, str) or action not in {
         "connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
-        "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "csi-forecast", "csi-window", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate", "graph-run",
+        "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "csi-forecast", "csi-window", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate", "graph-run", "temporal-run", "experiment-run",
     }:
         raise ValidationError("Unsupported Studio action")
     if action == "graph-run":
         from app.studio_graph import run_graph
         return run_graph(data, nodes, edges, settings, selection, run_project, _json_safe)
+    if action == "temporal-run":
+        from app.studio_temporal import run_temporal
+        return run_temporal(data, nodes, edges, settings, selection, run_project, _json_safe)
+    if action == "experiment-run":
+        from app.studio_experiments import run_experiment
+        return run_experiment(data, nodes, edges, settings, selection, run_project, _json_safe)
     if action == "csi-window":
         from app.studio_csi_window import prepare_csi_project
         return prepare_csi_project(data, nodes, edges)
@@ -563,12 +571,12 @@ def _cli(data):
         return {"output": "\n".join(lines)}
     name = {"signal": "connect", "find_paths": "paths"}.get(name, name)
     if name not in {"connect", "direct", "sweep", "paths", "waveform", "validate", "cascade",
-                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "csi-forecast", "csi-window", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate", "graph-run"}:
+                    "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "csi-forecast", "csi-window", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate", "graph-run", "temporal-run", "experiment-run"}:
         raise ValidationError("Unsupported command. Type help for the safe Studio command list.")
     run_data = {**data, "action": name,
                 "selection": dict(_mapping(data.get("selection", {}), "Selection")),
                 "settings": dict(_mapping(data.get("settings", {}), "Settings"))}
-    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "csi-forecast", "csi-window", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate", "graph-run"):
+    if name in ("validate", "cascade", "single-beam", "phase-compare", "simris-reference", "multi-select", "cooperative", "lidar", "tracking", "ml-beam", "paper", "liu2024", "vordonis2025", "nazar-channel", "nazar-gnn", "deepsense", "zakeri-kd", "sigma-isac", "jrdb-human", "csi-forecast", "csi-window", "dataset-generate", "ml-train", "ml-predict", "ml-beam-evaluate", "graph-run", "temporal-run", "experiment-run"):
         valid_lengths = {0}
         kinds = []
     elif name in ("direct", "paths"):
@@ -608,7 +616,7 @@ def _execute(handler):
         if request.content_length and request.content_length > 1_000_000:
             command = data.get("command")
             command_action = command.split()[0].lower() if isinstance(command, str) and command.split() else ""
-            dataset_actions = {"deepsense", "zakeri-kd", "jrdb-human", "csi-window", "ml-train", "ml-predict", "ml-beam-evaluate", "graph-run"}
+            dataset_actions = {"deepsense", "zakeri-kd", "jrdb-human", "csi-window", "ml-train", "ml-predict", "ml-beam-evaluate", "graph-run", "temporal-run", "experiment-run"}
             action = None
             if request.endpoint == "studio_api.api_validate_template":
                 candidate = data.get("project")
@@ -618,7 +626,7 @@ def _execute(handler):
                 action = command_action if request.endpoint == "studio_api.api_cli" else data.get("action")
                 allowed = isinstance(action, str) and action in dataset_actions
             if not allowed or not isinstance(candidate, dict) or (
-                    action != "graph-run" and not isinstance(candidate.get("dataset"), dict)):
+                    action not in {"graph-run", "temporal-run", "experiment-run"} and not isinstance(candidate.get("dataset"), dict)):
                 return jsonify(error="Project payload exceeds 1 MB (8 MB only for dataset/ML research)"), 413
         result = handler(data)
         return jsonify(_json_safe(result))

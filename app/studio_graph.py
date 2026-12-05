@@ -1,4 +1,4 @@
-"""Stateless typed DAG runtime for the Studio component canvas.
+"""Typed DAG runtime for the Studio component canvas.
 
 Edges carry actual in-memory artifacts, not UI decorations. RF handlers delegate
 to native WaveFlow actions; migrated research components execute the same
@@ -52,13 +52,14 @@ HEAVY = {"dataset-generator", "ml-predictor", "ml", "beam-sweep", "waveform-anal
 CONTEXT = {"human", "wall"}
 
 
-# Research stages extend the same registry. Import lazily when planning so the
-# numerical kernels can themselves import Studio's validated native helpers.
+# Research and opt-in temporal stages extend the same registry. Import lazily
+# so numerical kernels can themselves import Studio's validated native helpers.
 _RESEARCH_MODULES = (
     "app.studio_graph_research_rf",
     "app.studio_graph_research_sensing",
     "app.studio_graph_research_ml",
     "app.studio_graph_research_csi",
+    "app.studio_temporal",
 )
 _RESEARCH_HANDLERS = {}
 _research_registered = False
@@ -66,7 +67,7 @@ _RESEARCH_LOCK = RLock()
 
 
 def register_research_components():
-    """Register the finite built-in component extensions exactly once."""
+    """Register the finite built-in research and temporal extensions exactly once."""
     global _research_registered
     with _RESEARCH_LOCK:
         if _research_registered:
@@ -96,13 +97,15 @@ def component_types():
     return frozenset(PORTS)
 
 
-def _plan(nodes, edges):
-    """Validate the full DAG before any work, and order it by stable node ID."""
+def _plan(nodes, edges, *, temporal=False):
+    """Validate all wires, then order same-tick dependencies by stable ID."""
     if not nodes or len(nodes) > MAX_NODES:
         raise ValidationError(f"Component graph requires 1–{MAX_NODES} nodes")
     if sum(n["type"] in HEAVY for n in nodes) > MAX_HEAVY:
         raise ValidationError(f"Component graph supports at most {MAX_HEAVY} heavy blocks per run")
     by_id = {n["id"]: n for n in nodes}
+    if not temporal and any(n["type"] == "control-delay" for n in nodes):
+        raise ValidationError("Control Delay requires temporal-run (not graph-run)")
     if all(n["type"] in CONTEXT for n in nodes):
         raise ValidationError("Component graph needs at least one executable source or block")
     incoming = defaultdict(list)
@@ -128,9 +131,14 @@ def _plan(nodes, edges):
             raise ValidationError(f"{dst}.{inp} accepts only one input")
         entry = {"id": edge_id, "source": src, "sourceHandle": out,
                  "target": dst, "targetHandle": inp, "domain": src_ports[out]}
+        if temporal and by_id[dst]["type"] == "control-delay":
+            # This wire commits state at the end of the tick. The output is
+            # available at its beginning, independent of the current input.
+            entry["delay_ticks"] = 1
         incoming[port].append(entry)
         outgoing[src].append(entry)
-        degree[dst] += 1
+        if not entry.get("delay_ticks"):
+            degree[dst] += 1
     for node in nodes:
         kind = node["type"]
         for port in PORTS[kind][0]:
@@ -143,15 +151,21 @@ def _plan(nodes, edges):
         ident = heapq.heappop(ready)
         order.append(ident)
         for e in outgoing[ident]:
+            if e.get("delay_ticks"):
+                continue
             degree[e["target"]] -= 1
             if degree[e["target"]] == 0:
                 heapq.heappush(ready, e["target"])
     if len(order) != len(nodes):
+        if temporal:
+            raise ValidationError("Component graph contains a same-tick cycle; "
+                                  "feedback loops need an explicit Control Delay in temporal-run")
         raise ValidationError("Component graph contains a cycle; feedback loops need a temporal runtime")
     return by_id, incoming, outgoing, order
 
 
-def run_graph(data, nodes, edges, settings, selection, run_project, json_safe):
+def run_graph(data, nodes, edges, settings, selection, run_project, json_safe,
+              *, delay_state=None, tick=None):
     """Execute each block once in topological order; return trace + artifacts."""
     from app.studio_graph_rf import HANDLERS as rf
     from app.studio_graph_sensors import HANDLERS as sensors
@@ -161,9 +175,16 @@ def run_graph(data, nodes, edges, settings, selection, run_project, json_safe):
     handlers = {**rf, **sensors, **ml, **_RESEARCH_HANDLERS}
     if set(handlers) != set(PORTS):
         raise RuntimeError("Component handler registry does not match the graph port contract")
-    by_id, incoming, outgoing, order = _plan(nodes, edges)
+    temporal = delay_state is not None
+    by_id, incoming, outgoing, order = _plan(nodes, edges, temporal=temporal)
     ctx = {"data": data, "nodes": nodes, "edges": edges, "settings": settings,
            "selection": selection, "run_project": run_project}
+    if temporal:
+        from app.studio_temporal import validate_delay_state
+        if type(tick) is not int or tick < 0:
+            raise ValidationError("Temporal graph execution requires a nonnegative integer tick")
+        delay_state = validate_delay_state(delay_state, nodes)
+        ctx.update(delay_state=delay_state, tick=tick)
     # Fingerprint the executable configuration, not schematic screen coordinates.
     source = {k: data[k] for k in ("dataset", "predictor_model", "predictor_models", "datasets")
               if k in data}
@@ -171,6 +192,8 @@ def run_graph(data, nodes, edges, settings, selection, run_project, json_safe):
                  "edges": sorted((e["source"], e["sourceHandle"], e["target"], e["targetHandle"])
                                  for entries in outgoing.values() for e in entries),
                  "settings": settings, "selection": selection, **source}
+    if temporal:
+        canonical.update(delay_state=delay_state, tick=tick)
     try:
         fingerprint = hashlib.sha256(json.dumps(canonical, sort_keys=True, allow_nan=False,
                                                   separators=(",", ":")).encode()).hexdigest()
@@ -186,6 +209,7 @@ def run_graph(data, nodes, edges, settings, selection, run_project, json_safe):
         for port in PORTS[node["type"]][0]:
             # Sort fan-in independently of the drawing/edge array order.
             wires = sorted(incoming[(ident, port)], key=lambda e: (e["source"], e["sourceHandle"]))
+            wires = [e for e in wires if not e.get("delay_ticks")]
             inputs[port] = [results[e["source"]][e["sourceHandle"]] for e in wires]
             used_edges.extend({**e, "artifact_kind": artifact["kind"]}
                               for e, artifact in zip(wires, inputs[port]))
@@ -214,9 +238,14 @@ def run_graph(data, nodes, edges, settings, selection, run_project, json_safe):
         notes = summary.get("warnings", [])
         if isinstance(notes, list):
             warnings.extend(f"{ident}: {w}" for w in notes if isinstance(w, str))
-    warnings.insert(0, "Graph execution is a finite acyclic simulation, not a continuous feedback or hardware runtime. "
-                       "Reference validation compares graph results with immutable original criteria.")
-    return {
+    if temporal:
+        from app.studio_temporal import capture_delay_state
+        next_state = capture_delay_state(nodes, incoming, results, used_edges)
+        warnings.insert(0, "Same-tick dependencies are acyclic; Control Delay inputs commit only after the tick.")
+    else:
+        warnings.insert(0, "Graph execution is a finite acyclic simulation, not a continuous feedback or hardware runtime. "
+                           "Reference validation compares graph results with immutable original criteria.")
+    response = {
         "action": "graph-run",
         "result": {"executed_nodes": len(nodes), "edges": len(used_edges),
                    "context_nodes": sum(n["type"] in CONTEXT for n in nodes),
@@ -225,3 +254,6 @@ def run_graph(data, nodes, edges, settings, selection, run_project, json_safe):
                   "nodes": trace, "edges": used_edges},
         "warnings": list(dict.fromkeys(warnings)),
     }
+    if temporal:
+        response["next_delay_state"] = next_state
+    return response
